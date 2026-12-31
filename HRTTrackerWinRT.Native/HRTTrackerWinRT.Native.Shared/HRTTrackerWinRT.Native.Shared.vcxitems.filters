@@ -6,6 +6,8 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)SqliteProbe.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)MedicationStore.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\..\third_party\sqlite\sqlite3.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)PKModel.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)Pharmacokinetics.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)pch.cpp">
@@ -15,5 +17,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)SqliteProbe.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)MedicationStore.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\sqlite\sqlite3.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)Pharmacokinetics.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)PKModel.cpp" />
   </ItemGroup>
 </Project>

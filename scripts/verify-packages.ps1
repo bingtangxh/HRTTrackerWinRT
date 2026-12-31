@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param()
+param([string]$PackageRoot)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -16,6 +16,7 @@ foreach ($platform in @('Windows', 'WindowsPhone')) {
         $packageDirectory = [string]$declaredPackageDirectory
         if (-not [System.IO.Path]::IsPathRooted($packageDirectory)) { $packageDirectory = Join-Path $projectDirectory $packageDirectory }
     }
+    if ($PackageRoot) { $packageDirectory = (Resolve-Path -LiteralPath $PackageRoot).Path }
     [xml]$sourceManifest = Get-Content -Raw -LiteralPath (Join-Path $projectDirectory 'package.appxmanifest')
     $version = $sourceManifest.Package.Identity.Version
     foreach ($configuration in @('Debug', 'Release')) {
@@ -45,6 +46,8 @@ foreach ($platform in @('Windows', 'WindowsPhone')) {
                 }
                 if (-not [System.Text.Encoding]::ASCII.GetString($bytes).Contains('SQLite format 3')) { throw "Embedded SQLite engine missing: $package" }
                 if ($archive.GetEntry('sqlite3.dll')) { throw "Unexpected separate sqlite3.dll: $package" }
+                if (-not $archive.GetEntry('js/home.js')) { throw "Homepage calculation controller missing: $package" }
+                if (-not $archive.GetEntry('js/forecast.js') -or -not $archive.GetEntry('js/concentration-chart.js')) { throw "Forecast or chart controller missing: $package" }
                 $dependencies = @($manifest.Package.Dependencies.PackageDependency | ForEach-Object Name)
                 if (-not ($dependencies -match '^Microsoft\.VCLibs\.120\.00')) { throw "Compatible VC++ 12 runtime dependency missing: $package" }
                 $results += [pscustomobject]@{ Platform = $platform; Configuration = $configuration; Architecture = $architecture; NativeMachine = ('0x{0:X}' -f $machine); NativeBytes = $bytes.Length; Result = 'PASS' }

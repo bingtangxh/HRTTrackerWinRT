@@ -22,9 +22,11 @@ oral/gel Bateman absorption, E2 sublingual dual absorption, EV sublingual mixed
 absorption/hydrolysis, rate-based and legacy patches, removal, superposition,
 trapezoidal AUC and linear interpolation. Antiandrogens contribute zero.
 
-The homepage still displays its existing placeholder. Plan-based future event
-generation, dual baseline/planned simulations, charts, refresh/recalculation
-wiring and reminders are separate integration work.
+The homepage now uses this core to show concentration from actual past records,
+with refresh and record/weight-driven recalculation. See `HOME_NOTES.md`.
+Plan-based future event generation, dual baseline/planned simulations and
+interactive charts are now connected; see `FORECAST_NOTES.md`. Reminders remain
+separate integration work.
 
 ## JavaScript interface
 
@@ -119,6 +121,6 @@ to `tests/artifacts/pk-runtime-Debug.json` and `pk-runtime-Release.json`.
 
 Both actual x86 configurations passed. All eight Windows/Phone, x86/ARM,
 Debug/Release packages build and contain the new component activation metadata.
-Phone and ARM runtime behavior still needs a device/emulator check. The 40 Node
+Phone and ARM runtime behavior still needs a device/emulator check. The 61 Node
 tests verify existing UI/data behavior and the JS wrapper contract; they are
 separate from actual native numeric tests.

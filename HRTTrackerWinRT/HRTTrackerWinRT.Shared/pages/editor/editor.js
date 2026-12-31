@@ -189,7 +189,7 @@
                         label.appendChild(checkbox); label.appendChild(document.createTextNode(text)); dayGroup.appendChild(label);
                     });
                     interval = input("间隔天数", item.intervalDays, "number"); interval.input.step = "1"; interval.input.min = "1";
-                    var anchor = ui.node("p", "自定义周期以方案创建日为起点；本轮只保存方案，尚未安排通知提醒。", "field-help"); form.appendChild(anchor);
+                    var anchor = ui.node("p", "自定义周期以方案创建日为起点，按本地日期每隔指定天数重复。", "field-help"); form.appendChild(anchor);
                     var updateSchedule = function () { daysRow.hidden = schedule.input.value !== "WEEKLY"; interval.row.hidden = schedule.input.value !== "CUSTOM"; anchor.hidden = schedule.input.value !== "CUSTOM"; };
                     schedule.input.addEventListener("change", updateSchedule); updateSchedule();
                     var timeGroup = ui.node("fieldset"); timeGroup.appendChild(ui.node("legend", "每日用药时间"));
@@ -210,7 +210,7 @@
                     item.timeOfDay.forEach(addTime);
                     timeGroup.appendChild(ui.button("添加时间", function () { addTime(newPlanTime()); })); form.appendChild(timeGroup);
                     enabled = field("启用此方案", ui.node("input")); enabled.input.type = "checkbox"; enabled.input.checked = item.isEnabled;
-                    form.appendChild(ui.node("p", "启用后可按此方案添加记录；不会自动生成实际用药记录，也不会安排通知。", "field-help"));
+                    form.appendChild(ui.node("p", "启用的雌激素用药方案会参与未来浓度预测，也可按方案添加记录；不会自动生成实际用药记录或安排通知。", "field-help"));
                 }
                 var controls = ui.node("div", undefined, "editor-actions");
                 var save = ui.node("button", "保存"); save.type = "submit"; controls.appendChild(save); controls.appendChild(ui.button("取消", goBack)); form.appendChild(controls);

@@ -111,7 +111,7 @@ All eight Debug/Release, x86/ARM, Windows/Phone packages passed the updated
 package verifier: matching PE architecture, embedded SQLite signature, all four
 WinRT activation registrations, WinMD and VC++ runtime dependency. The current
 Phone project explicitly outputs to `C:\AppPackages`; the verifier now follows
-that project setting. The 40 JavaScript behavioral tests also pass.
+that project setting. The 61 JavaScript behavioral tests also pass.
 
 ## Medication store
 

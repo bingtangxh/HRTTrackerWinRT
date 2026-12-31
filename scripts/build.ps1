@@ -5,7 +5,8 @@ param(
     [string]$Configuration = 'Debug',
     [ValidateSet('x86', 'ARM')]
     [string[]]$Architecture = @('x86', 'ARM'),
-    [switch]$Rebuild
+    [switch]$Rebuild,
+    [switch]$Unbundled
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,6 +60,12 @@ try {
             "/p:Configuration=$Configuration", "/p:Platform=$platform", '/p:VisualStudioVersion=14.0',
             '/verbosity:minimal', '/nologo', '/fl', "/flp:logfile=$log;verbosity=normal;encoding=UTF-8"
         )
+        if ($Unbundled) {
+            # Test packages are isolated from the user's Visual Studio bundle settings.
+            $packageDirectory = Join-Path $workspace 'artifacts\packages\'
+            $arguments += '/p:AppxBundle=Never'
+            $arguments += "/p:AppxPackageDir=$packageDirectory"
+        }
         & $msbuild @arguments
         if ($LASTEXITCODE -ne 0) { throw "Build failed for $Configuration/$platform (exit $LASTEXITCODE). See $log" }
     }

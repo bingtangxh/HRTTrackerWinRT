@@ -7,9 +7,33 @@
 <body>
     <div class="section-content home-content">
         <h2>雌二醇血药浓度</h2>
-        <p class="concentration-value">&#8212; <span class="concentration-unit">pg/mL</span></p>
-        <h3>浓度模拟暂不可用</h3>
-        <p>可先在“记录”和“方案”中管理用药信息。</p>
+        <p class="concentration-value"><span id="home-concentration">&#8212;</span> <span class="concentration-unit">pg/mL</span></p>
+        <p id="home-status" class="home-status" role="status" aria-live="polite">正在读取用药记录…</p>
+        <button type="button" id="home-retry" hidden>重试计算</button>
+        <p class="home-calculation-time"><time id="home-updated"></time></p>
+        <p>仅根据已经发生的用药记录估算，不包含未来方案预测。应用显示时每分钟更新。</p>
+        <div id="home-chart" class="concentration-chart">
+            <h3>历史与未来浓度</h3>
+            <p class="chart-message" role="status" aria-live="polite">正在计算曲线…</p>
+            <div class="chart-legend">
+                <span class="legend-history">实线：已有用药</span>
+                <span class="legend-baseline">粉色虚线：仅已有记录的后续变化</span>
+                <span class="legend-planned">蓝色虚线：继续按启用方案用药</span>
+            </div>
+            <svg xmlns="http://www.w3.org/2000/svg" role="img" tabindex="0" focusable="true" aria-label="雌二醇历史与未来估算浓度曲线，方向键平移，加减键缩放，Home 键回到当前附近"></svg>
+            <p class="chart-readout" role="status" aria-live="polite"></p>
+            <div class="chart-controls" role="group" aria-label="图表时间范围">
+                <button type="button" data-chart-action="previous" aria-label="向过去平移">←</button>
+                <button type="button" data-chart-action="next" aria-label="向未来平移">→</button>
+                <button type="button" data-chart-action="zoom-in" aria-label="放大时间轴">＋</button>
+                <button type="button" data-chart-action="zoom-out" aria-label="缩小时间轴">－</button>
+                <button type="button" data-chart-action="reset">当前附近</button>
+                <button type="button" data-chart-action="all">全部 30 天</button>
+            </div>
+            <p class="chart-summary"></p>
+            <p class="chart-help">点按曲线读数；捏合或滚轮缩放；拖动底部时间轴平移。圆点标记用药事件。</p>
+            <p>预测假设今后按当前启用方案用药；虚拟事件不会自动成为实际用药记录。实际用药后 1 小时内同途径、同药物类型的计划事件会被过滤。</p>
+        </div>
         <p class="weight-summary">用于计算的体重：<span id="home-weight">55</span> kg</p>
     </div>
 </body>

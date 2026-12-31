@@ -39,10 +39,11 @@ test('plan list toggle controls availability for adding a record', async () => {
 });
 
 test('desktop entry buttons and phone Pivot retain the correct navigation state', () => {
-    const env = runtime(); env.read('js/medication-ui.js'); env.read('pages/hub/hub.js');
+    const env = runtime(); env.read('js/medication-ui.js'); env.read('js/home.js'); env.read('pages/hub/hub.js');
+    let refreshes = 0; env.context.HRT.Home.refresh = () => { refreshes++; };
     for (const phone of [false, true]) {
         const el = new Element('div');
-        for (const id of ['add-record-manually', 'add-record-from-plan', 'add-medication-plan']) {
+        for (const id of ['add-record-manually', 'add-record-from-plan', 'add-medication-plan', 'refresh-home']) {
             const button = new Element('button'); button.id = id; el.appendChild(button);
         }
         const bar = new Element('div'); bar.id = phone ? 'hub-appbar' : 'appBar';
@@ -60,6 +61,8 @@ test('desktop entry buttons and phone Pivot retain the correct navigation state'
         el.querySelector('#add-record-manually').dispatch('click'); assert.equal(env.context.WinJS.Navigation.last.options.kind, 'record');
         el.querySelector('#add-record-from-plan').dispatch('click'); assert.equal(env.context.WinJS.Navigation.last.options.fromPlan, true);
         el.querySelector('#add-medication-plan').dispatch('click'); assert.equal(env.context.WinJS.Navigation.last.options.kind, 'plan');
+        el.querySelector('#refresh-home').dispatch('click');
         page.unload();
     }
+    assert.equal(refreshes, 2);
 });

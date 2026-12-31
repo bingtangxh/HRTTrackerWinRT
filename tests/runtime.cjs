@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..', 'HRTTrackerWinRT', 'HRTTrackerWinRT.Shar
 class Element {
     constructor(tag) {
         this.tagName = tag; this.children = []; this.events = {}; this.attributes = {};
-        this._text = ''; this._value = ''; this.hidden = false; this.disabled = false;
+        this._text = ''; this._value = ''; this.hidden = false; this.disabled = false; this.style = {};
     }
     set textContent(value) { this._text = value; this.children = []; }
     get textContent() { return this._text + this.children.map(c => c.textContent).join(''); }
@@ -33,7 +33,8 @@ class Element {
     }
     all(predicate) { return this.children.flatMap(c => [ ...(predicate(c) ? [c] : []), ...c.all(predicate) ]); }
     querySelector(selector) {
-        return this.all(c => selector[0] === '.' ? (c.className || '').split(' ').includes(selector.slice(1)) : selector[0] === '#' ? c.id === selector.slice(1) : c.tagName === selector)[0] || null;
+        const attribute = /^\[([^=]+)='([^']*)'\]$/.exec(selector);
+        return this.all(c => attribute ? c.attributes[attribute[1]] === attribute[2] : selector[0] === '.' ? (c.className || '').split(' ').includes(selector.slice(1)) : selector[0] === '#' ? c.id === selector.slice(1) : c.tagName === selector)[0] || null;
     }
 }
 
@@ -53,6 +54,7 @@ function runtime(initial = {}, options = {}) {
         createFileAsync(name) { files.set(name, ''); return Promise.resolve(file(name)); }
     };
     const pages = {}, navigationEvents = {};
+    const documentEvents = {}, timers = new Map(); let nextTimer = 0;
     // Projection fixture only. Real SQLite is exercised by the packaged runtime tests.
     const storeKey = 'native-medication-fixture';
     const nativeCalls = [];
@@ -102,8 +104,14 @@ function runtime(initial = {}, options = {}) {
     }
     const context = {
         console, Date, JSON, isFinite, setTimeout,
+        setInterval(handler) { const id = ++nextTimer; timers.set(id, handler); return id; },
+        clearInterval(id) { timers.delete(id); },
         HRTTrackerWinRT_Native: { MedicationStore: MedicationStoreFixture },
-        document: { createElement: tag => new Element(tag), createTextNode: text => Object.assign(new Element('#text'), { textContent: text }), getElementById: () => null },
+        document: {
+            createElement: tag => new Element(tag), createTextNode: text => Object.assign(new Element('#text'), { textContent: text }), getElementById: () => null,
+            addEventListener(name, handler) { (documentEvents[name] ||= []).push(handler); },
+            removeEventListener(name, handler) { documentEvents[name] = (documentEvents[name] || []).filter(item => item !== handler); }
+        },
         Windows: {
             Storage: {
                 ApplicationData: { current: { localFolder: folder, localSettings: { values: {} } } },
@@ -117,7 +125,7 @@ function runtime(initial = {}, options = {}) {
             Globalization: { DateTimeFormatting: { DateTimeFormatter: function () { this.clock = '24HourClock'; } } }
         },
         WinJS: {
-            Promise: { as: value => Promise.resolve(value) },
+            Promise: { as: value => Promise.resolve(value), join: values => Promise.all(values) },
             UI: {
                 Pages: { define: (uri, page) => { pages[uri] = page; return page; } },
                 DatePicker: function (el, options) { Object.assign(this, options); el.winControl = this; },
@@ -147,7 +155,7 @@ function runtime(initial = {}, options = {}) {
         }
         return el;
     }
-    return { context, data: context.HRT.Data, files, fault, pages, read, editorElement, navigationEvents, nativeCalls, storeKey };
+    return { context, data: context.HRT.Data, files, fault, pages, read, editorElement, navigationEvents, nativeCalls, storeKey, documentEvents, timers };
 }
 const record = (id = 'record-1') => ({ id, route: 'INJECTION', ester: 'EV', doseMG: 5, extras: {}, timeH: 490000 });
 const plan = (id = 'plan-1') => ({ ...record(id), name: '测试方案', scheduleType: 'DAILY', timeOfDay: ['08:00', '23:30'], daysOfWeek: [], intervalDays: 1, isEnabled: true, createdAt: 1700000000000 });

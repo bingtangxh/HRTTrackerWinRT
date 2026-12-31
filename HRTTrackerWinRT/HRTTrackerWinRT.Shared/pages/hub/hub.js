@@ -1,21 +1,8 @@
 (function () {
     "use strict";
     var storageKey = "bodyWeightKg";
-    var defaultWeight = 55;
-
-    function validWeight(value) {
-        return typeof value === "number" && isFinite(value) && value > 0 && value <= 300;
-    }
-    function readWeight() {
-        try {
-            var value = Number(Windows.Storage.ApplicationData.current.localSettings.values[storageKey]);
-            return validWeight(value) ? value : defaultWeight;
-        } catch (error) { return defaultWeight; }
-    }
-    function refreshHomeWeight() {
-        var label = document.getElementById("home-weight");
-        if (label) { label.textContent = String(readWeight()); }
-    }
+    var validWeight = HRT.Home.validWeight;
+    var readWeight = HRT.Home.readWeight;
     function showCopyright(event) {
         var button = event.currentTarget.winControl || event.currentTarget;
         var message = "本应用 HRT Tracker 的作者为 NaiveTomcat。\n\n" +
@@ -34,7 +21,18 @@
         popup.showAsync().done(function () { button.disabled = false; }, function () { button.disabled = false; });
     }
     var home = WinJS.UI.Pages.define("/pages/sections/home.html", {
-        ready: function () { refreshHomeWeight(); }
+        ready: function (element) {
+            this._home = HRT.Home.init(element);
+            return this._home.ready;
+        },
+        unload: function () { if (this._home) { this._home.dispose(); this._home = null; } },
+        dispose: function () {
+            if (this._home) { this._home.dispose(); this._home = null; }
+            if (this._disposed) { return; }
+            this._disposed = true;
+            WinJS.Utilities.disposeSubTree(this.element);
+            this.element = null;
+        }
     });
     function listPage(kind) {
         function stop() { if (this._stopList) { this._stopList(); this._stopList = null; } }
@@ -69,7 +67,7 @@
                 }
                 try {
                     Windows.Storage.ApplicationData.current.localSettings.values[storageKey] = value;
-                    refreshHomeWeight();
+                    HRT.Home.refresh();
                     feedback.textContent = "已保存在此设备";
                 } catch (error) {
                     feedback.className = "field-feedback is-error";
@@ -103,7 +101,6 @@
     WinJS.UI.Pages.define("/pages/hub/hub.html", {
         // The framework processes Hub/Pivot and the shared section PageControls.
         ready: function (element) {
-            refreshHomeWeight();
             function bind(id, action) {
                 var button = element.querySelector("#" + id);
                 if (button) { button.addEventListener("click", function () {
@@ -117,6 +114,7 @@
                 WinJS.Navigation.navigate("/pages/editor/editor.html", { kind: "record", fromPlan: true });
             });
             bind("add-medication-plan", function () { HRT.MedicationUI.edit("plan"); });
+            bind("refresh-home", function () { HRT.Home.refresh(); });
             var desktopAppBar = element.querySelector("#appBar");
             if (desktopAppBar) {
                 this._appBarHint = element.querySelector("#bar-to-show-appbar");
