@@ -1,0 +1,5 @@
+/* Pivot owns the headers, swiping, animation and per-item vertical scrolling. */
+.hubpage .hub {
+    height: 100%;
+    width: 100%;
+}

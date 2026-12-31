@@ -1,0 +1,91 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 14
+VisualStudioVersion = 14.0.25420.1
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "HRTTrackerWinRT", "HRTTrackerWinRT", "{15C6A7AD-D3F7-4954-A2F4-337D3490B1BC}"
+EndProject
+Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "HRTTrackerWinRT.Shared", "HRTTrackerWinRT\HRTTrackerWinRT.Shared\HRTTrackerWinRT.Shared.shproj", "{3528EEDD-43D5-4830-8D39-A5971656086B}"
+EndProject
+Project("{262852C6-CD72-467D-83FE-5EEB1973A190}") = "HRTTrackerWinRT.Windows", "HRTTrackerWinRT\HRTTrackerWinRT.Windows\HRTTrackerWinRT.Windows.jsproj", "{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}"
+EndProject
+Project("{262852C6-CD72-467D-83FE-5EEB1973A190}") = "HRTTrackerWinRT.WindowsPhone", "HRTTrackerWinRT\HRTTrackerWinRT.WindowsPhone\HRTTrackerWinRT.WindowsPhone.jsproj", "{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "HRTTrackerWinRT.Native", "HRTTrackerWinRT.Native", "{615FEAB9-0FA7-40FB-A8C0-3E32EBD87CF6}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "HRTTrackerWinRT.Native.Shared", "HRTTrackerWinRT.Native\HRTTrackerWinRT.Native.Shared\HRTTrackerWinRT.Native.Shared.vcxitems", "{DBFE2350-98BE-4076-9BCF-9E99EC09259A}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "HRTTrackerWinRT.Native.Windows", "HRTTrackerWinRT.Native\HRTTrackerWinRT.Native.Windows\HRTTrackerWinRT.Native.Windows.vcxproj", "{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "HRTTrackerWinRT.Native.WindowsPhone", "HRTTrackerWinRT.Native\HRTTrackerWinRT.Native.WindowsPhone\HRTTrackerWinRT.Native.WindowsPhone.vcxproj", "{FE2536E9-DBB9-435B-9281-DBA96862BF7A}"
+EndProject
+Global
+	GlobalSection(SharedMSBuildProjectFiles) = preSolution
+		HRTTrackerWinRT.Native\HRTTrackerWinRT.Native.Shared\HRTTrackerWinRT.Native.Shared.vcxitems*{1fb752f2-4fb3-40fb-b187-0d04c1dbdd4a}*SharedItemsImports = 4
+		HRTTrackerWinRT\HRTTrackerWinRT.Shared\HRTTrackerWinRT.Shared.projitems*{3528eedd-43d5-4830-8d39-a5971656086b}*SharedItemsImports = 13
+		HRTTrackerWinRT\HRTTrackerWinRT.Shared\HRTTrackerWinRT.Shared.projitems*{3a3b72d5-2378-4fc7-b439-78530e4ae1d0}*SharedItemsImports = 5
+		HRTTrackerWinRT.Native\HRTTrackerWinRT.Native.Shared\HRTTrackerWinRT.Native.Shared.vcxitems*{dbfe2350-98be-4076-9bcf-9e99ec09259a}*SharedItemsImports = 9
+		HRTTrackerWinRT\HRTTrackerWinRT.Shared\HRTTrackerWinRT.Shared.projitems*{e3e52f1c-0cda-4b65-8de4-c3145cb88e9c}*SharedItemsImports = 5
+		HRTTrackerWinRT.Native\HRTTrackerWinRT.Native.Shared\HRTTrackerWinRT.Native.Shared.vcxitems*{fe2536e9-dbb9-435b-9281-dba96862bf7a}*SharedItemsImports = 4
+	EndGlobalSection
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|ARM = Debug|ARM
+		Debug|x86 = Debug|x86
+		Release|ARM = Release|ARM
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Debug|ARM.ActiveCfg = Debug|ARM
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Debug|ARM.Build.0 = Debug|ARM
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Debug|ARM.Deploy.0 = Debug|ARM
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Debug|x86.ActiveCfg = Debug|x86
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Debug|x86.Build.0 = Debug|x86
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Debug|x86.Deploy.0 = Debug|x86
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Release|ARM.ActiveCfg = Release|ARM
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Release|ARM.Build.0 = Release|ARM
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Release|ARM.Deploy.0 = Release|ARM
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Release|x86.ActiveCfg = Release|x86
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Release|x86.Build.0 = Release|x86
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C}.Release|x86.Deploy.0 = Release|x86
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Debug|ARM.ActiveCfg = Debug|ARM
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Debug|ARM.Build.0 = Debug|ARM
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Debug|ARM.Deploy.0 = Debug|ARM
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Debug|x86.ActiveCfg = Debug|x86
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Debug|x86.Build.0 = Debug|x86
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Debug|x86.Deploy.0 = Debug|x86
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Release|ARM.ActiveCfg = Release|ARM
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Release|ARM.Build.0 = Release|ARM
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Release|ARM.Deploy.0 = Release|ARM
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Release|x86.ActiveCfg = Release|x86
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Release|x86.Build.0 = Release|x86
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0}.Release|x86.Deploy.0 = Release|x86
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}.Debug|ARM.ActiveCfg = Debug|ARM
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}.Debug|ARM.Build.0 = Debug|ARM
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}.Debug|x86.ActiveCfg = Debug|Win32
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}.Debug|x86.Build.0 = Debug|Win32
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}.Release|ARM.ActiveCfg = Release|ARM
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}.Release|ARM.Build.0 = Release|ARM
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}.Release|x86.ActiveCfg = Release|Win32
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A}.Release|x86.Build.0 = Release|Win32
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A}.Debug|ARM.ActiveCfg = Debug|ARM
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A}.Debug|ARM.Build.0 = Debug|ARM
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A}.Debug|x86.ActiveCfg = Debug|Win32
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A}.Debug|x86.Build.0 = Debug|Win32
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A}.Release|ARM.ActiveCfg = Release|ARM
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A}.Release|ARM.Build.0 = Release|ARM
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A}.Release|x86.ActiveCfg = Release|Win32
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A}.Release|x86.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{3528EEDD-43D5-4830-8D39-A5971656086B} = {15C6A7AD-D3F7-4954-A2F4-337D3490B1BC}
+		{E3E52F1C-0CDA-4B65-8DE4-C3145CB88E9C} = {15C6A7AD-D3F7-4954-A2F4-337D3490B1BC}
+		{3A3B72D5-2378-4FC7-B439-78530E4AE1D0} = {15C6A7AD-D3F7-4954-A2F4-337D3490B1BC}
+		{615FEAB9-0FA7-40FB-A8C0-3E32EBD87CF6} = {15C6A7AD-D3F7-4954-A2F4-337D3490B1BC}
+		{DBFE2350-98BE-4076-9BCF-9E99EC09259A} = {615FEAB9-0FA7-40FB-A8C0-3E32EBD87CF6}
+		{1FB752F2-4FB3-40FB-B187-0D04C1DBDD4A} = {615FEAB9-0FA7-40FB-A8C0-3E32EBD87CF6}
+		{FE2536E9-DBB9-435B-9281-DBA96862BF7A} = {615FEAB9-0FA7-40FB-A8C0-3E32EBD87CF6}
+	EndGlobalSection
+EndGlobal

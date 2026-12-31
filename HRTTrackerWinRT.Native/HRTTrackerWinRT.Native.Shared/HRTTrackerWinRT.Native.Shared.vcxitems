@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <ItemsProjectGuid>{dbfe2350-98be-4076-9bcf-9e99ec09259a}</ItemsProjectGuid>
+    <ItemsRootNamespace>HRTTrackerWinRT_Native</ItemsRootNamespace>
+    <ItemsProjectName>HRTTrackerWinRT.Native.Shared</ItemsProjectName>
+    <CodeSharingProject>248F659F-DAC5-46E8-AC09-60EC9FC95053</CodeSharingProject>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..\..\third_party\sqlite</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="$(MSBuildThisFileDirectory)CalendarProbe.h"/>
+    <ClInclude Include="$(MSBuildThisFileDirectory)SqliteProbe.h"/>
+    <ClInclude Include="$(MSBuildThisFileDirectory)MedicationStore.h"/>
+    <ClInclude Include="$(MSBuildThisFileDirectory)PKModel.h"/>
+    <ClInclude Include="$(MSBuildThisFileDirectory)Pharmacokinetics.h"/>
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\..\third_party\sqlite\sqlite3.h"/>
+    <ClInclude Include="$(MSBuildThisFileDirectory)pch.h"/>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)CalendarProbe.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)SqliteProbe.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)MedicationStore.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)Pharmacokinetics.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)PKModel.cpp">
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\sqlite\sqlite3.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>SQLITE_OS_WINRT=1;SQLITE_TEMP_STORE=3;SQLITE_OMIT_LOAD_EXTENSION;SQLITE_THREADSAFE=1;SQLITE_OMIT_WAL;SQLITE_MAX_MMAP_SIZE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectCapability Include="SourceItemsFromImports" />
+  </ItemGroup>
+</Project>

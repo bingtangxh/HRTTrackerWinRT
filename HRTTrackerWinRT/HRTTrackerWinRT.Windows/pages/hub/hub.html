@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <title>HRT Tracker</title>
+    <link href="/pages/hub/hub.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="hubpage fragment">
+        <header aria-label="应用标题" role="banner">
+            <button class="backbutton" data-win-control="WinJS.UI.BackButton" aria-label="返回"></button>
+            <h1 class="titlearea win-type-ellipsis"><span class="pagetitle">HRT Tracker</span></h1>
+        </header>
+        <section aria-label="主要内容" role="main">
+            <div class="hub" data-win-control="WinJS.UI.Hub">
+                <div class="app-section" data-win-control="WinJS.UI.HubSection" data-win-options="{header: '主页', isHeaderStatic: true}">
+                    <div class="section-actions" role="group" aria-label="主页操作">
+                        <button type="button">刷新</button>
+                    </div>
+                    <div data-win-control="HRT.SectionControls.Home"></div>
+                </div>
+                <div class="app-section" data-win-control="WinJS.UI.HubSection" data-win-options="{header: '记录', isHeaderStatic: true}">
+                    <div class="section-actions" role="group" aria-label="记录操作">
+                        <button type="button" id="add-record-manually">手动添加</button>
+                        <button type="button" id="add-record-from-plan">按用药方案添加</button>
+                    </div>
+                    <div data-win-control="HRT.SectionControls.Records"></div>
+                </div>
+                <div class="app-section" data-win-control="WinJS.UI.HubSection" data-win-options="{header: '方案', isHeaderStatic: true}">
+                    <div data-win-control="HRT.SectionControls.Plans"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <div class="win-bottomlayout" id="bar-to-show-appbar" role="button" tabindex="0" aria-label="显示应用栏" aria-controls="appBar"><span aria-hidden="true">•••</span></div>
+    <div id="appBar" class="win-ui-light" data-win-control="WinJS.UI.AppBar" data-win-options="{placement: 'bottom'}">
+        <button data-win-control="WinJS.UI.AppBarCommand" data-win-options="{id: 'add-medication-plan', label: '添加用药方案', icon: 'add'}"></button>
+    </div>
+</body>
+</html>

@@ -1,0 +1,104 @@
+.section-content {
+    padding: 0 4px 24px 0;
+    line-height: 1.6;
+}
+
+.section-content h2 {
+    margin: 0 0 16px;
+    font-size: 20pt;
+    line-height: 1.4;
+    font-weight: 300;
+}
+
+.section-content h3 {
+    margin: 24px 0 8px;
+    font-size: 15pt;
+    font-weight: 400;
+}
+
+.section-content p {
+    margin: 0 0 16px;
+}
+
+.home-content .concentration-value {
+    margin: 20px 0 28px;
+    font-size: 42pt;
+    line-height: 1.2;
+    font-weight: 200;
+}
+
+.concentration-unit {
+    font-size: 13pt;
+    font-weight: 400;
+}
+
+.home-content .weight-summary {
+    margin-top: 40px;
+}
+
+.settings-content label {
+    display: block;
+    margin: 24px 0 8px;
+}
+
+.settings-content input[type=number] {
+    display: block;
+    width: 240px;
+    max-width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.settings-content .field-feedback {
+    min-height: 42px;
+    margin: 10px 0 24px;
+    font-size: 10pt;
+}
+
+.field-feedback.is-error {
+    color: red;
+}
+
+.settings-content button {
+    margin: 0;
+}
+
+.medication-card {
+    border-bottom: 1px solid GrayText;
+    padding: 0 0 20px;
+    margin: 0 0 20px;
+    word-wrap: break-word;
+}
+.medication-card h3 { margin-top: 0; }
+.card-actions button, .editor-actions button { margin: 0 8px 8px 0; }
+.list-status:empty, .editor-status:empty { display: none; }
+.editorpage { height: 100%; display: -ms-grid; -ms-grid-columns: 1fr; -ms-grid-rows: auto 1fr; }
+.editor-header { padding: 24px 40px 16px; }
+.editor-title { font-size: 28pt; font-weight: 300; margin: 12px 0 0; }
+.editor-scroll { -ms-grid-row: 2; overflow-y: auto; padding: 0 40px 40px; }
+.editor-fields { max-width: 680px; }
+.editor-field { margin-bottom: 20px; }
+.editor-field > label { display: block; margin-bottom: 8px; }
+.editor-field input[type=text], .editor-field input[type=number], .editor-field select { max-width: 100%; width: 320px; box-sizing: border-box; }
+.editor-field input[type=checkbox] { width: auto; }
+.editor-fields fieldset { border: 1px solid GrayText; padding: 12px; margin: 0 0 20px; min-width: 0; }
+.weekday-option { display: inline-block; margin: 0 16px 12px 0; }
+.editor-radio-option { display: inline-block; margin: 4px 20px 12px 0; }
+.editor-radio-option input { margin-right: 8px; }
+.date-time-selector select { width: auto; min-width: 72px; max-width: 100%; margin: 0 8px 8px 0; }
+.editor-field .time-text-input, .plan-time-row .time-text-input { width: 160px; max-width: 100%; box-sizing: border-box; }
+.time-period-options { margin-top: 8px; }
+.time-input-feedback { margin: 8px 0 12px; line-height: 1.6; }
+.time-input-feedback.is-error { color: red; }
+.plan-time-row { margin-bottom: 16px; }
+.plan-time-row > div { margin-bottom: 8px; }
+.editor-status { margin-bottom: 20px; }
+.field-help { line-height: 1.6; }
+[hidden] { display: none !important; }
+.phone .editor-header { padding: 16px 20px; }
+.phone .editor-title { font-size: 22pt; }
+.phone .editor-scroll { padding: 0 20px 24px; }
+@media screen and (max-width: 599px) {
+    .editor-header { padding: 16px 20px; }
+    .editor-scroll { padding: 0 20px 24px; }
+}

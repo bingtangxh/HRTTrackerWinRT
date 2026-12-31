@@ -1,0 +1,81 @@
+/* Layout from VS2015's Hub/Pivot Universal Windows 8.1 template. */
+.hubpage header[role=banner] {
+    position: relative;
+    z-index: 2;
+}
+.hubpage section[role=main] {
+    -ms-grid-row: 1;
+    -ms-grid-row-span: 2;
+    z-index: 1;
+    box-sizing: border-box;
+    padding-bottom: 15px;
+}
+.hubpage .hub .win-hub-surface {
+    height: 100%;
+}
+.hubpage .hub .app-section {
+    width: 420px;
+}
+.hubpage .hub .win-hub-section-content {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+.hubpage .section-actions {
+    margin-bottom: 24px;
+}
+.hubpage .section-actions button {
+    margin: 0 8px 8px 0;
+}
+
+/* Keep the AppBar hint visible even when the native AppBar is dismissed. */
+#bar-to-show-appbar {
+    background-color: #5bcefa;
+    position: absolute;
+    top: auto;
+    text-align: center;
+    height: 15px;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    overflow: hidden;
+    display: -ms-flexbox;
+    -ms-flex-pack: center;
+    z-index: 3;
+    cursor: pointer;
+}
+#bar-to-show-appbar > span {
+    position: absolute;
+    right: 56px;
+    left: auto;
+    color: #000;
+    top: -2px;
+}
+#bar-to-show-appbar:focus {
+    outline: 2px solid #000;
+    outline-offset: -2px;
+}
+#appBar {
+    background-color: #5bcefa;
+    border-color: #5bcefa;
+    color: #000;
+}
+#appBar .win-label,
+#appBar .win-commandimage {
+    color: #000;
+}
+#appBar .win-commandring {
+    border-color: #000;
+    background-color: transparent;
+}
+#appBar button:hover .win-commandring {
+    background-color: rgba(0, 0, 0, 0.10);
+}
+#appBar button:active .win-commandring,
+#appBar button:-ms-keyboard-active .win-commandring {
+    background-color: rgba(0, 0, 0, 0.20);
+}
+@media screen and (max-width: 599px) {
+    .hubpage .hub .app-section {
+        width: calc(100vw - 48px);
+    }
+}

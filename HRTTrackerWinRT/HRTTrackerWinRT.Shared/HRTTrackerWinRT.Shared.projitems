@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <SharedGUID>3528eedd-43d5-4830-8d39-a5971656086b</SharedGUID>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(MSBuildThisFileDirectory)js\default.js" />
+    <Content Include="$(MSBuildThisFileDirectory)js\navigator.js" />
+    <Content Include="$(MSBuildThisFileDirectory)js\data.js" />
+    <Content Include="$(MSBuildThisFileDirectory)js\pk.js" />
+    <Content Include="$(MSBuildThisFileDirectory)js\medication-ui.js" />
+    <Content Include="$(MSBuildThisFileDirectory)js\date-time-controls.js" />
+    <Content Include="$(MSBuildThisFileDirectory)js\native-probe.js" />
+    <Content Include="$(MSBuildThisFileDirectory)pages\editor\editor.html" />
+    <Content Include="$(MSBuildThisFileDirectory)pages\editor\editor.js" />
+    <Content Include="$(MSBuildThisFileDirectory)css\content.css" />
+    <Content Include="$(MSBuildThisFileDirectory)pages\hub\hub.js" />
+    <Content Include="$(MSBuildThisFileDirectory)pages\sections\home.html" />
+    <Content Include="$(MSBuildThisFileDirectory)pages\sections\records.html" />
+    <Content Include="$(MSBuildThisFileDirectory)pages\sections\plans.html" />
+    <Content Include="$(MSBuildThisFileDirectory)pages\sections\settings.html" />
+    <Content Include="$(MSBuildThisFileDirectory)LICENSE.txt" />
+  </ItemGroup>
+</Project>
