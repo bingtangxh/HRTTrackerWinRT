@@ -18,6 +18,8 @@ class Element {
     }
     appendChild(child) { this.children.push(child); child.parentNode = this; return child; }
     removeChild(child) { this.children.splice(this.children.indexOf(child), 1); }
+    get firstElementChild() { return this.children[0] || null; }
+    get childElementCount() { return this.children.length; }
     setAttribute(key, value) { this.attributes[key] = value; }
     focus() { this.focused = true; }
     addEventListener(type, handler) { (this.events[type] ||= []).push(handler); }
@@ -108,6 +110,7 @@ function runtime(initial = {}, options = {}) {
         clearInterval(id) { timers.delete(id); },
         HRTTrackerWinRT_Native: { MedicationStore: MedicationStoreFixture },
         document: {
+            body: { className: options.phone ? 'phone' : '' },
             createElement: tag => new Element(tag), createTextNode: text => Object.assign(new Element('#text'), { textContent: text }), getElementById: () => null,
             addEventListener(name, handler) { (documentEvents[name] ||= []).push(handler); },
             removeEventListener(name, handler) { documentEvents[name] = (documentEvents[name] || []).filter(item => item !== handler); }
@@ -141,21 +144,51 @@ function runtime(initial = {}, options = {}) {
             Namespace: { define(name, values) { let target = context; for (const key of name.split('.')) target = target[key] ||= {}; Object.assign(target, values); } }
         }
     };
+    const phoneCommandBar = { visible: false, isOpen: false, owner: null, commands: [] };
     if (options.phone) {
         delete context.WinJS.UI.DatePicker;
         delete context.WinJS.UI.TimePicker;
+        context.WinJS.UI.AppBarCommand = function (el, options) {
+            this.element = el || new Element('button'); this.element.winControl = this; this.element.type = 'button';
+            Object.defineProperty(this, 'disabled', { get: () => this.element.disabled, set: value => { this.element.disabled = value; } });
+            Object.assign(this, options); this.element.textContent = options.label;
+            if (options.id) this.element.id = options.id;
+        };
+        context.WinJS.UI.AppBar = function (el, options) {
+            this.element = el; el.winControl = this; this.commands = options.commands;
+            for (const command of this.commands) el.appendChild(command.element);
+            let disabled;
+            Object.defineProperty(this, 'disabled', {
+                get: () => disabled,
+                set: value => {
+                    value = !!value; if (value === disabled) return;
+                    disabled = value;
+                    if (value) phoneCommandBar.visible = false;
+                    else { phoneCommandBar.owner = this; phoneCommandBar.commands = this.commands.filter(c => !c.hidden); phoneCommandBar.visible = true; }
+                }
+            });
+            this.disabled = !!options.disabled;
+            this.showOnlyCommands = ids => {
+                if (this.disabled) return;
+                for (const command of this.commands) command.hidden = !ids.includes(command.element.id);
+                phoneCommandBar.commands = this.commands.filter(c => !c.hidden);
+            };
+            this.show = () => { if (!this.disabled) { this.shown = true; phoneCommandBar.isOpen = true; } };
+            this.hide = () => { if (!this.disabled) phoneCommandBar.isOpen = false; };
+            this.dispose = () => { if (!this.disposed) { this.disposed = true; this.disabled = true; } };
+        };
     }
     vm.createContext(context);
     function read(relative) { vm.runInContext(fs.readFileSync(path.join(root, relative), 'utf8'), context, { filename: relative }); }
     read('js/data.js');
     function editorElement() {
         const el = new Element('div');
-        for (const [tag, cls] of [['button', 'editor-back'], ['h1', 'editor-title'], ['p', 'editor-status'], ['div', 'editor-fields']]) {
+        for (const [tag, cls] of [['h1', 'editor-title'], ['p', 'editor-status'], ['div', 'editor-fields']]) {
             const child = new Element(tag); child.className = cls; el.appendChild(child);
         }
         return el;
     }
-    return { context, data: context.HRT.Data, files, fault, pages, read, editorElement, navigationEvents, nativeCalls, storeKey, documentEvents, timers };
+    return { context, data: context.HRT.Data, files, fault, pages, read, editorElement, navigationEvents, nativeCalls, storeKey, documentEvents, timers, phoneCommandBar };
 }
 const record = (id = 'record-1') => ({ id, route: 'INJECTION', ester: 'EV', doseMG: 5, extras: {}, timeH: 490000 });
 const plan = (id = 'plan-1') => ({ ...record(id), name: '测试方案', scheduleType: 'DAILY', timeOfDay: ['08:00', '23:30'], daysOfWeek: [], intervalDays: 1, isEnabled: true, createdAt: 1700000000000 });

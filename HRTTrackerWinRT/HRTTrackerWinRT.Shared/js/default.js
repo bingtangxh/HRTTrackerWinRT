@@ -16,6 +16,7 @@
             return nav.navigate(nav.location || Application.navigator.home, nav.state);
         }).then(function () {
             WinJS.UI.enableAnimations();
+            HRT.Tiles.start();
         }, function (error) {
             WinJS.UI.enableAnimations();
             return WinJS.Promise.wrapError(error);

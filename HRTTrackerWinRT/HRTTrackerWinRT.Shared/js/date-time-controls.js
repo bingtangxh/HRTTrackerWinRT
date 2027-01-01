@@ -47,35 +47,29 @@
         picker.current = current; host.winControl = picker;
         return picker;
     }
-    function timePicker(host, current, initialClock) {
+    function timeHint(clock) {
+        return clock === "12HourClock" ? "请输入 h:mm，例如 9:05；小时为 1–12，分钟为 00–59，并选择上午或下午。" :
+            "请输入 HH:mm，例如 09:05 或 23:30；小时为 0–23，分钟为 00–59。";
+    }
+    function timePicker(host, current, initialClock, options) {
         if (typeof WinJS.UI.TimePicker === "function") { return new WinJS.UI.TimePicker(host, { current: current, clock: initialClock, minuteIncrement: 1 }); }
         prepare(host);
-        var text = document.createElement("input"), period = document.createElement("div"), feedback = document.createElement("p");
-        var id = "med-time-" + (++timeInputId), radios = [], clock = initialClock, reported = false;
+        options = options || {};
+        var text = document.createElement("input"), period = document.createElement("select"), feedback = document.createElement("p");
+        var id = "med-time-" + (++timeInputId), clock = initialClock, reported = false;
         text.type = "text"; text.className = "time-text-input"; text.id = id;
-        text.setAttribute("aria-label", "时间，小时:分钟"); text.setAttribute("aria-describedby", id + "-feedback");
-        period.className = "time-period-options"; period.setAttribute("role", "radiogroup"); period.setAttribute("aria-label", "上午或下午");
+        text.setAttribute("aria-label", "时间，小时:分钟"); text.setAttribute("aria-describedby", (options.describedBy ? options.describedBy + " " : "") + id + "-feedback");
+        period.className = "time-period-options"; period.setAttribute("aria-label", "上午或下午");
         feedback.id = id + "-feedback"; feedback.className = "time-input-feedback"; feedback.setAttribute("aria-live", "polite");
         host.appendChild(text); host.appendChild(period); host.appendChild(feedback);
-        ["上午", "下午"].forEach(function (label, index) {
-            var caption = document.createElement("label"), radio = document.createElement("input");
-            caption.className = "editor-radio-option";
-            radio.type = "radio"; radio.name = id + "-period"; radio.value = index === 0 ? "am" : "pm";
-            radio.addEventListener("change", function () {
-                if (radio.checked) { radios.forEach(function (other) { other.checked = other === radio; }); }
-            });
-            radios.push(radio); caption.appendChild(radio); caption.appendChild(document.createTextNode(label)); period.appendChild(caption);
-        });
-        function hint() {
-            return clock === "12HourClock" ? "请输入 h:mm，例如 9:05；小时为 1–12，分钟为 00–59，并选择上午或下午。" :
-                "请输入 HH:mm，例如 09:05 或 23:30；小时为 0–23，分钟为 00–59。";
-        }
+        option(period, "am", "上午"); option(period, "pm", "下午");
+        function hint() { return timeHint(clock); }
         function parsed() {
             var match = /^(\d{1,2}):(\d{2})$/.exec(text.value.trim());
             if (!match) { return null; }
             var hour = Number(match[1]), minute = Number(match[2]), is12 = clock === "12HourClock";
             if (minute > 59 || hour < (is12 ? 1 : 0) || hour > (is12 ? 12 : 23)) { return null; }
-            if (is12) { hour = hour % 12 + (radios[1].checked ? 12 : 0); }
+            if (is12) { hour = hour % 12 + (period.value === "pm" ? 12 : 0); }
             return new Date(2000, 0, 15, hour, minute);
         }
         function showValidation(report) {
@@ -83,15 +77,16 @@
             var valid = !!parsed();
             text.setAttribute("aria-invalid", report && !valid ? "true" : "false");
             feedback.className = "time-input-feedback" + (report && !valid ? " is-error" : "");
-            feedback.textContent = (report && !valid ? "时间格式有误，请检查。" : "") + hint();
+            feedback.textContent = (report && !valid ? "时间格式有误，请检查。" : "") + (options.showHint === false ? "" : hint());
             return valid;
         }
         text.addEventListener("blur", function () { showValidation(true); });
         text.addEventListener("input", function () { showValidation(reported); });
         function fill(date) {
             var is12 = clock === "12HourClock";
+            host.className = "date-time-selector" + (is12 ? " time-12-hour" : "");
             text.value = pad(is12 ? date.getHours() % 12 || 12 : date.getHours()) + ":" + pad(date.getMinutes());
-            radios[0].checked = date.getHours() < 12; radios[1].checked = !radios[0].checked;
+            period.value = date.getHours() < 12 ? "am" : "pm";
             text.placeholder = is12 ? "例如 9:05" : "例如 09:05";
             period.hidden = !is12;
             showValidation(false);
@@ -112,12 +107,16 @@
                     if (value === clock) { return; }
                     var date = parsed(); clock = value;
                     if (date) { fill(date); }
-                    else { period.hidden = clock !== "12HourClock"; showValidation(true); }
+                    else {
+                        period.hidden = clock !== "12HourClock";
+                        host.className = "date-time-selector" + (clock === "12HourClock" ? " time-12-hour" : "");
+                        showValidation(true);
+                    }
                 }
             }
         });
         fill(current); host.winControl = picker;
         return picker;
     }
-    WinJS.Namespace.define("HRT.DateTimeControls", { datePicker: datePicker, timePicker: timePicker });
+    WinJS.Namespace.define("HRT.DateTimeControls", { datePicker: datePicker, timePicker: timePicker, timeHint: timeHint });
 })();

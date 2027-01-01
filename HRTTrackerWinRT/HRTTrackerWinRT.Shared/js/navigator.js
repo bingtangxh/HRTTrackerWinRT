@@ -81,6 +81,11 @@
 
                 _navigated: function () {
                     this.pageElement.style.visibility = "";
+                    // Phone AppBars share one native command bar. Activate the
+                    // incoming owner only after _navigating has disposed the old page.
+                    if (this.pageControl && this.pageControl.navigationComplete) {
+                        this.pageControl.navigationComplete();
+                    }
                     WinJS.UI.Animation.enterPage(this._getAnimationElements()).done();
                 },
 

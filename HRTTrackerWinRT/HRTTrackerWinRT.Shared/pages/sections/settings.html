@@ -19,11 +19,17 @@
             <option value="24">24 小时制</option>
         </select>
         <p id="time-format-feedback" class="field-feedback" aria-live="polite">用于记录、方案和时间选择器</p>
-        <h2>原生组件验证</h2>
-        <label for="native-probe-year">年份</label>
-        <input id="native-probe-year" type="number" min="1" max="9999" step="1" aria-describedby="native-probe-status" />
-        <button type="button" id="native-probe-check">判断闰年</button>
-        <p id="native-probe-status" class="field-feedback" role="status" aria-live="polite"></p>
+        <h2>动态磁贴与用药提醒</h2>
+        <label><input id="live-tile-enabled" type="checkbox" checked /> 显示动态磁贴</label>
+        <p>宽磁贴显示用药方案名称和下次时间；电脑端也支持大磁贴。中、小磁贴保留静态图标。点击磁贴打开应用。</p>
+        <label><input id="medication-toasts-enabled" type="checkbox" /> 启用用药通知</label>
+        <p>按启用方案发送系统提醒，包括抗雄方案。相同时间的方案合并为一条通知，后台维护最近的最多 64 个提醒时点。</p>
+        <p>后台数据过期后需打开应用刷新。已有用药记录会用于匹配计划，避免重复提醒。</p>
+        <button type="button" id="tile-refresh">重新生成后台数据</button>
+        <p id="tile-status" class="field-feedback" role="status" aria-live="polite"></p>
+        <button type="button" id="tile-background-enable">申请后台刷新</button>
+        <p id="tile-background-status" class="field-feedback" role="status" aria-live="polite"></p>
+        <p>磁贴更新和提醒的添加／撤销均在下次后台运行时生效。必须允许后台刷新；按 15 分钟间隔申请运行，实际时间由系统调度。Windows 8.1 桌面端可能请求锁屏／后台访问。磁贴内容可能出现在开始屏幕或锁屏。</p>
         <h2>SQLite 验证</h2>
         <p>在独立测试数据库中验证写入、重新打开、事务回滚和中文读写。</p>
         <button type="button" id="sqlite-probe-check">验证 SQLite</button>

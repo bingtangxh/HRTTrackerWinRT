@@ -25,8 +25,8 @@ trapezoidal AUC and linear interpolation. Antiandrogens contribute zero.
 The homepage now uses this core to show concentration from actual past records,
 with refresh and record/weight-driven recalculation. See `HOME_NOTES.md`.
 Plan-based future event generation, dual baseline/planned simulations and
-interactive charts are now connected; see `FORECAST_NOTES.md`. Reminders remain
-separate integration work.
+interactive charts are now connected; see `FORECAST_NOTES.md`. Scheduled reminders
+and precomputed live tile values are implemented separately; see `TILE_NOTES.md`.
 
 ## JavaScript interface
 

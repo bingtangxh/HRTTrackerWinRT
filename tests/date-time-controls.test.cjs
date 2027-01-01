@@ -27,7 +27,7 @@ test('phone time textbox rejects malformed and out-of-range input with an inline
     const host = new Element('div');
     const picker = env.context.HRT.DateTimeControls.timePicker(host, new Date(2000, 0, 1, 10, 15), '24HourClock');
     const input = host.children[0], error = host.children[2];
-    assert.equal(input.type, 'text'); assert.equal(host.all(e => e.tagName === 'select').length, 0);
+    assert.equal(input.type, 'text'); assert.equal(host.all(e => e.tagName === 'select').length, 1); assert.equal(host.children[1].hidden, true);
     for (const value of ['', '24:00', '23:60', '12:3', '9', '12:30:00', '-1:00', 'abc', '10.30']) {
         input.value = value; input.dispatch('blur');
         assert.equal(picker.validate(), false, value); assert.equal(input.attributes['aria-invalid'], 'true');
@@ -38,14 +38,14 @@ test('phone time textbox rejects malformed and out-of-range input with an inline
     assert.equal(input.attributes['aria-invalid'], 'false');
 });
 
-test('12-hour text input uses exclusive AM/PM radios and rejects hours outside 1–12', () => {
+test('12-hour text input uses an AM/PM dropdown and rejects hours outside 1–12', () => {
     const env = runtime({}, { phone: true }); env.read('js/date-time-controls.js');
     const host = new Element('div');
     const picker = env.context.HRT.DateTimeControls.timePicker(host, new Date(2000, 0, 1, 0, 5), '12HourClock');
-    const input = host.children[0], radios = host.children[1].all(e => e.type === 'radio');
-    assert.equal(input.value, '12:05'); assert.equal(radios[0].checked, true);
-    radios[1].checked = true; radios[1].dispatch('change');
-    assert.equal(radios[0].checked, false); assert.equal(picker.current.getHours(), 12);
+    const input = host.children[0], period = host.children[1];
+    assert.equal(input.value, '12:05'); assert.equal(period.value, 'am'); assert.equal(period.tagName, 'select');
+    period.value = 'pm'; period.dispatch('change');
+    assert.equal(picker.current.getHours(), 12); assert.equal(host.all(e => e.type === 'radio').length, 0);
     for (const text of ['00:05', '13:00', '24:00', '12:60']) { input.value = text; assert.equal(picker.validate(), false); }
     input.value = '11:59'; assert.equal(picker.current.getHours(), 23);
     picker.clock = '24HourClock'; assert.equal(input.value, '23:59');

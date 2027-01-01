@@ -20,7 +20,11 @@ var implementation = probe.getImplementationName();
 
 `CalendarProbe` accepts Gregorian years 1–9999. Out-of-range years throw a WinRT `InvalidArgumentException`. The leap-year rule lives in C++, with no JavaScript fallback.
 
-Both platforms expose a small verification section in Settings. Opening it constructs the component and checks 1900, 2000, 2024 and 2100. A year textbox and the 判断闰年 button allow further manual checks. Missing or failing native activation is displayed explicitly.
+The calendar verification UI and automatic leap-year self-test have been removed
+from Settings on both platforms. `CalendarProbe` remains available for development
+tools and its historical verification results below. Settings retains only the
+independent SQLite verification action; opening Settings no longer constructs a
+calendar component.
 
 ## Verification in this environment
 

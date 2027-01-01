@@ -5,7 +5,7 @@ SQLite-backed `HRT.Data` snapshot, reads `bodyWeightKg` (default 55 kg), and cal
 the existing asynchronous native PK component. Both Windows and Phone use this
 implementation. Future event generation and the chart are now connected through
 `HRT.Forecast` and `HRT.ConcentrationChart`; see `FORECAST_NOTES.md`. Tile and
-notification integration remains separate.
+notification integration is implemented separately in `TILE_NOTES.md`.
 
 ## Inputs and display
 

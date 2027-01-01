@@ -7,7 +7,8 @@ async function editor(options = {}, seed = [], runtimeOptions = {}) {
     env.read('js/medication-ui.js'); env.read('js/date-time-controls.js'); env.read('pages/editor/editor.js');
     const element = env.editorElement(); const page = Object.create(env.pages['/pages/editor/editor.html']);
     await page.ready(element, options);
-    const field = label => element.all(e => e.className === 'editor-field').find(e => e.children[0].textContent === label)?.children[1];
+    page.navigationComplete();
+    const field = label => { const row = element.all(e => (e.className || '').split(' ').includes('editor-field')).find(e => e.children[0].textContent === label); return row?.children[1] || row?.children[0].children[0]; };
     const click = text => element.all(e => e.tagName === 'button' && e.textContent === text)[0].dispatch('click');
     const submit = () => element.querySelector('form').dispatch('submit');
     return { ...env, element, page, field, click, submit };
@@ -151,10 +152,10 @@ test('phone plan renders time rows, enabled checkbox and actions, then saves mul
     const first = rows()[0].children[0];
     assert.equal(first.winControl.clock, '12HourClock');
     first.children[0].value = '12:05';
-    const firstAM = first.all(e => e.type === 'radio' && e.value === 'am')[0]; firstAM.checked = true; firstAM.dispatch('change');
+    first.children[1].value = 'am'; first.children[1].dispatch('change');
     env.click('添加时间'); const second = rows()[1].children[0];
     second.children[0].value = '12:30';
-    const secondPM = second.all(e => e.type === 'radio' && e.value === 'pm')[0]; secondPM.checked = true; secondPM.dispatch('change');
+    second.children[1].value = 'pm'; second.children[1].dispatch('change');
     env.field('方案名称').value = '口服方案'; env.field('剂量 (mg)').value = '2';
     env.submit(); await flush();
     assert.deepEqual(Array.from(env.data.snapshot().plans[0].timeOfDay), ['00:05', '12:30']);
@@ -186,4 +187,51 @@ test('phone plan prefills current time for each new row and checks every row bef
     assert.equal(env.data.snapshot().plans.length, 0); assert.equal(first.attributes['aria-invalid'], 'true'); assert.equal(second.attributes['aria-invalid'], 'true');
     first.value = '09:05'; second.value = '21:30'; env.submit(); await flush();
     assert.deepEqual(Array.from(env.data.snapshot().plans[0].timeOfDay), ['09:05', '21:30']);
+});
+
+test('phone plan dropdowns, shared time hint and checkbox label stay compact while desktop keeps radios', async () => {
+    const env = await editor({ kind: 'plan' }, [], { phone: true });
+    for (const label of ['药物类型', '抗雄药物', '给药周期']) assert.equal(env.field(label).tagName, 'select');
+    env.field('给药途径').value = 'INJECTION'; env.field('给药途径').dispatch('change');
+    assert.deepEqual(env.field('药物类型').children.map(c => c.value), ['E2', 'EB', 'EV', 'EC', 'EN']);
+    env.field('给药周期').value = 'WEEKLY'; env.field('给药周期').dispatch('change');
+    assert.equal(env.element.all(e => e.tagName === 'fieldset' && e.children[0]?.textContent === '每周用药日期')[0].hidden, false);
+    env.click('添加时间'); env.click('添加时间');
+    const hints = env.element.all(e => e.className === 'plan-time-format');
+    assert.equal(hints.length, 1); assert.match(hints[0].textContent, /HH:mm/);
+    for (const row of env.element.all(e => e.className === 'plan-time-row')) {
+        assert.equal(row.children[1].textContent, '移除');
+        assert.equal(row.children[0].children[2].textContent, '');
+        assert.match(row.children[0].children[0].attributes['aria-describedby'], new RegExp(hints[0].id));
+    }
+    env.context.Windows.Storage.ApplicationData.current.localSettings.values.timeFormat = '12'; env.data.changed();
+    assert.match(hints[0].textContent, /1–12/); assert.equal(env.element.all(e => e.type === 'radio').length, 0);
+    const enabled = env.field('启用此方案');
+    assert.equal(enabled.parentNode.tagName, 'label'); assert.equal(enabled.parentNode.children[0], enabled);
+    env.click('移除'); assert.equal(env.element.all(e => e.className === 'plan-time-row').length, 2);
+});
+
+test('phone AppBar saves once, disables both commands during I/O, allows cancellation and disposes with the page', async () => {
+    const env = await editor({}, [], { phone: true });
+    assert.equal(env.element.querySelector('.editor-back'), null); assert.equal(env.element.querySelector('.editor-actions'), null);
+    assert.ok(env.page._appBar.shown);
+    const [save, cancel] = env.page._appBar.commands;
+    env.field('剂量 (mg)').value = '2'; env.click('保存');
+    assert.equal(save.disabled, true); assert.equal(cancel.disabled, true);
+    env.click('保存'); env.click('取消'); assert.equal(env.context.WinJS.Navigation.backs, 0);
+    await flush(); assert.equal(env.data.snapshot().records.length, 1); assert.equal(env.context.WinJS.Navigation.backs, 1);
+    const bar = env.page._appBar; env.page.unload(); assert.equal(bar.disposed, true);
+    const canceled = await editor({}, [], { phone: true }); canceled.click('取消');
+    assert.equal(canceled.context.WinJS.Navigation.backs, 1); assert.equal(canceled.data.snapshot().records.length, 0);
+    const desktop = await editor(); assert.equal(desktop.element.querySelector('.editor-back'), null);
+    assert.ok(desktop.element.querySelector('.editor-actions')); assert.equal(desktop.element.querySelector('.editor-appbar'), null);
+});
+
+test('phone AppBar save is unavailable while choosing a plan and becomes usable after a choice', async () => {
+    const env = await editor({ fromPlan: true }, [plan()], { phone: true });
+    assert.equal(env.page._appBar.commands[0].disabled, true);
+    env.click('使用此方案'); assert.equal(env.page._appBar.commands[0].disabled, false);
+    env.fault.write = true; env.click('保存'); await flush();
+    assert.equal(env.page._appBar.commands[0].disabled, false); assert.equal(env.page._appBar.commands[1].disabled, false);
+    assert.match(env.element.querySelector('.editor-status').textContent, /保存失败/);
 });

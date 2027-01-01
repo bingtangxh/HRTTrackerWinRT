@@ -102,4 +102,5 @@ Reports are `tests/artifacts/forecast-runtime-Debug.json` and
 also passes. All eight Windows/Phone x86/ARM Debug/Release packages build and
 contain the new controllers. Phone/ARM execution and device gesture behavior
 still require hardware/emulator checks. Existing APPX1621 image-scale warnings
-remain outside this change. Reminders, tiles and import/export are not added.
+remain outside this change. Reminders and tiles are now implemented separately;
+see `TILE_NOTES.md`. Import/export remains outstanding.

@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [ValidateSet('probe', 'medication', 'pk', 'home', 'forecast')][string]$Scenario = 'probe',
+    [ValidateSet('probe', 'medication', 'pk', 'home', 'forecast', 'tiles')][string]$Scenario = 'probe',
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [string]$PackagePath,
     [switch]$KeepOpen
@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path -Parent $PSScriptRoot
 $artifacts = Join-Path $workspace 'tests/artifacts'
-$prefix = switch ($Scenario) { 'medication' { 'medication' } 'pk' { 'pk' } 'home' { 'home' } 'forecast' { 'forecast' } default { 'sqlite' } }
+$prefix = switch ($Scenario) { 'medication' { 'medication' } 'pk' { 'pk' } 'home' { 'home' } 'forecast' { 'forecast' } 'tiles' { 'tiles' } default { 'sqlite' } }
 $stage = Join-Path $artifacts ("$prefix-probe-x86-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $suffix = if ($Configuration -eq 'Debug') { '_Debug' } else { '' }
 [xml]$sourceManifest = Get-Content -Raw -LiteralPath (Join-Path $workspace 'HRTTrackerWinRT/HRTTrackerWinRT.Windows/package.appxmanifest')
@@ -45,6 +45,7 @@ $identity = switch ($Scenario) {
     'pk' { "BingtangXH-HRTTrackerWinRT.PK$Configuration" }
     'home' { "BingtangXH-HRTTrackerWinRT.Home$Configuration" }
     'forecast' { "BingtangXH-HRTTrackerWinRT.Forecast$Configuration" }
+    'tiles' { "BingtangXH-HRTTrackerWinRT.TilesBackground$Configuration" }
     default { 'BingtangXH-HRTTrackerWinRT.SqliteProbe' }
 }
 $manifest.Package.Identity.Name = $identity
@@ -56,13 +57,14 @@ $displayName = switch ($Scenario) {
     'pk' { "HRT Tracker 药代验证 $Configuration" }
     'home' { "HRT Tracker 首页验证 $Configuration" }
     'forecast' { "HRT Tracker 图表验证 $Configuration" }
+    'tiles' { "HRT Tracker 磁贴验证 $Configuration" }
     default { 'HRT Tracker SQLite 验证' }
 }
 $manifest.Package.Properties.DisplayName = $displayName
 $visual = $manifest.SelectSingleNode('//*[local-name()="VisualElements"]')
 $visual.SetAttribute('DisplayName', $displayName)
 $manifest.Save($manifestPath)
-$runtimeScript = switch ($Scenario) { 'medication' { 'MedicationRuntime.js' } 'pk' { 'PKRuntime.js' } 'home' { 'HomeRuntime.js' } 'forecast' { 'ForecastRuntime.js' } default { 'SqliteRuntime.js' } }
+$runtimeScript = switch ($Scenario) { 'medication' { 'MedicationRuntime.js' } 'pk' { 'PKRuntime.js' } 'home' { 'HomeRuntime.js' } 'forecast' { 'ForecastRuntime.js' } 'tiles' { 'TileRuntime.js' } default { 'SqliteRuntime.js' } }
 Copy-Item -LiteralPath (Join-Path $workspace "tests/native/$runtimeScript") -Destination (Join-Path $stage 'sqlite-runtime.js')
 if ($Scenario -eq 'pk') {
     Copy-Item -LiteralPath (Join-Path $workspace 'tests/fixtures/pk-reference.json') -Destination (Join-Path $stage 'pk-reference.json')
@@ -78,7 +80,13 @@ if ($Scenario -eq 'pk') {
 <script src="/js/forecast.js"></script>
 <script src="/js/concentration-chart.js"></script>
 <script src="/js/home.js"></script>
+<script src="/js/tile-core.js"></script>
+<script src="/js/tile-notifications.js"></script>
+<script src="/js/tile-service.js"></script>
 <script src="/js/native-probe.js"></script>
+<script src="/js/medication-ui.js"></script>
+<script src="/js/date-time-controls.js"></script>
+<script src="/pages/editor/editor.js"></script>
 <script src="/pages/hub/hub.js"></script>
 <script src="/sqlite-runtime.js"></script>
 </head><body>SQLite 原生读写验证</body></html>
@@ -94,7 +102,7 @@ if (-not $installed) { throw 'Test package was not registered' }
 if ($installed.InstallLocation -ne $stage) { throw "Test package still points to an older build: $($installed.InstallLocation)" }
 $local = Join-Path $env:LOCALAPPDATA "Packages/$($installed.PackageFamilyName)/LocalState"
 $reports = @()
-$phases = @(switch ($Scenario) { 'medication' { @('first', 'second', 'rollback', 'future') } 'pk' { @('first') } 'home' { @('first') } 'forecast' { @('first') } default { @('first', 'second') } })
+$phases = @(switch ($Scenario) { 'medication' { @('first', 'second', 'rollback', 'future') } 'pk' { @('first') } 'home' { @('first') } 'forecast' { @('first') } 'tiles' { @('first', 'second') } default { @('first', 'second') } })
 $database = if ($Scenario -eq 'medication') { 'hrt-tracker.db' } else { 'sqlite-probe.db' }
 foreach ($phase in $phases) {
     if ($Scenario -eq 'medication' -and $phase -in @('rollback', 'future')) {
@@ -105,8 +113,12 @@ foreach ($phase in $phases) {
     $name = "$prefix-runtime-$phase.json"
     $reportPath = Join-Path $local $name
     if (Test-Path -LiteralPath $reportPath) { Remove-Item -LiteralPath $reportPath }
-    $launchedId = [int](& $launcher "$($installed.PackageFamilyName)!App" $name)
-    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    $launchOutput = & $launcher "$($installed.PackageFamilyName)!App" $name
+    $launchedId = 0
+    if ($LASTEXITCODE -ne 0 -or -not [int]::TryParse([string]$launchOutput, [ref]$launchedId) -or $launchedId -le 0) {
+        throw "Test application activation failed (exit $LASTEXITCODE): $launchOutput"
+    }
+    $deadline = [DateTime]::UtcNow.AddSeconds(90)
     try {
         do {
             Start-Sleep -Milliseconds 250
@@ -120,6 +132,7 @@ foreach ($phase in $phases) {
         if ($Scenario -eq 'pk') { Copy-Item -LiteralPath $reportPath -Destination (Join-Path $artifacts "pk-runtime-$Configuration.json") }
         if ($Scenario -eq 'home') { Copy-Item -LiteralPath $reportPath -Destination (Join-Path $artifacts "home-runtime-$Configuration.json") }
         if ($Scenario -eq 'forecast') { Copy-Item -LiteralPath $reportPath -Destination (Join-Path $artifacts "forecast-runtime-$Configuration.json") }
+        if ($Scenario -eq 'tiles') { Copy-Item -LiteralPath $reportPath -Destination (Join-Path $artifacts "tiles-runtime-$Configuration-$phase.json") }
         if (-not $report.passed) { throw "$Scenario runtime failed: $($report.error)" }
         $reports += $report
     } finally {

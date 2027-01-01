@@ -13,21 +13,32 @@
             var kind = options.kind === "plan" ? "plan" : "record";
             var host = element.querySelector(".editor-fields"), status = element.querySelector(".editor-status");
             var title = element.querySelector(".editor-title");
-            var back = element.querySelector(".editor-back");
+            var phone = !!(document.body && /\bphone\b/.test(document.body.className));
+            var saveCommand, cancelCommand;
             this._timePickers = [];
             this._stopSettings = data.subscribe(function () {
                 page._timePickers.forEach(function (picker) { picker.clock = data.clock(); });
+                if (page._timeHint) { page._timeHint.textContent = HRT.DateTimeControls.timeHint(data.clock()); }
             });
             function goBack() {
                 if (page._saving) { return; }
                 if (WinJS.Navigation.canGoBack) { WinJS.Navigation.back(); }
                 else { WinJS.Navigation.navigate("/pages/hub/hub.html"); }
             }
-            back.addEventListener("click", goBack);
+            if (phone) {
+                var barHost = ui.node("div", undefined, "editor-appbar"); element.appendChild(barHost);
+                saveCommand = new WinJS.UI.AppBarCommand(null, { label: "保存", icon: "save", disabled: true });
+                cancelCommand = new WinJS.UI.AppBarCommand(null, { label: "取消", icon: "cancel" });
+                saveCommand.element.addEventListener("click", function () { if (page._submit && !page._saving) { page._submit(); } });
+                cancelCommand.element.addEventListener("click", goBack);
+                page._appBar = new WinJS.UI.AppBar(barHost, { commands: [saveCommand, cancelCommand], disabled: true });
+            }
             this._blockBack = function (event) { if (page._saving) { event.detail.setPromise(WinJS.Promise.as(true)); } };
             WinJS.Navigation.addEventListener("beforenavigate", this._blockBack);
             status.textContent = "正在读取…";
             function load() {
+                page._submit = null; page._timeHint = null;
+                if (saveCommand) { saveCommand.disabled = true; }
                 WinJS.Utilities.disposeSubTree(host);
                 page._timePickers = [];
                 host.textContent = "";
@@ -47,10 +58,12 @@
                     if (page._editorUnloaded) { return; }
                     status.textContent = error.message;
                     host.appendChild(ui.button("重试", load));
+                    if (!phone) { host.appendChild(ui.button("取消", goBack)); }
                 });
             }
             function choosePlan(plans) {
                 title.textContent = "按用药方案添加";
+                if (!phone) { host.appendChild(ui.button("取消", goBack)); }
                 var enabled = plans.filter(function (plan) { return plan.isEnabled; });
                 if (!enabled.length) {
                     host.appendChild(ui.node("p", "暂无启用的方案。请返回“方案”页，先添加或启用一个方案。")); return;
@@ -78,7 +91,11 @@
                     var wrapper = ui.node("div", undefined, "editor-field");
                     var id = "med-field-" + (++fieldId); control.id = id;
                     var caption = ui.node("label", label); caption.htmlFor = id;
-                    wrapper.appendChild(caption); wrapper.appendChild(control); form.appendChild(wrapper);
+                    if (control.type === "checkbox") {
+                        wrapper.className += " editor-checkbox"; caption.textContent = "";
+                        caption.appendChild(control); caption.appendChild(document.createTextNode(label)); wrapper.appendChild(caption);
+                    } else { wrapper.appendChild(caption); wrapper.appendChild(control); }
+                    form.appendChild(wrapper);
                     return { row: wrapper, input: control };
                 }
                 function input(label, value, type) {
@@ -92,6 +109,7 @@
                     control.value = value; return field(label, control);
                 }
                 function radio(label, choices, value) {
+                    if (phone) { return select(label, choices, value); }
                     var wrapper = ui.node("fieldset", undefined, "editor-field");
                     wrapper.appendChild(ui.node("legend", label));
                     var control = ui.node("div", undefined, "editor-radio-options");
@@ -165,7 +183,7 @@
                     var value = route.input.value, old = ester.input.value;
                     var choices = {}, selected = data.availableEsters(value).indexOf(old) >= 0 ? old : data.availableEsters(value)[0];
                     data.availableEsters(value).forEach(function (key) { choices[key] = data.esters[key]; });
-                    if (kind === "plan") { ester.input.setChoices(choices, selected); }
+                    if (ester.input.setChoices) { ester.input.setChoices(choices, selected); }
                     else {
                         ester.input.textContent = "";
                         Object.keys(choices).forEach(function (key) { var option = ui.node("option", choices[key]); option.value = key; ester.input.appendChild(option); });
@@ -193,14 +211,19 @@
                     var updateSchedule = function () { daysRow.hidden = schedule.input.value !== "WEEKLY"; interval.row.hidden = schedule.input.value !== "CUSTOM"; anchor.hidden = schedule.input.value !== "CUSTOM"; };
                     schedule.input.addEventListener("change", updateSchedule); updateSchedule();
                     var timeGroup = ui.node("fieldset"); timeGroup.appendChild(ui.node("legend", "每日用药时间"));
+                    if (phone) {
+                        page._timeHint = ui.node("p", HRT.DateTimeControls.timeHint(data.clock()), "plan-time-format");
+                        page._timeHint.id = "med-time-format-" + (++fieldId); timeGroup.appendChild(page._timeHint);
+                    }
                     timesHost = ui.node("div"); timeGroup.appendChild(timesHost);
                     var addTime = function (value) {
                         var row = ui.node("div", undefined, "plan-time-row"), pickerHost = ui.node("div"); row.appendChild(pickerHost);
                         pickerHost.setAttribute("aria-label", "方案用药时间");
-                        var picker = HRT.DateTimeControls.timePicker(pickerHost, new Date(2000, 0, 1, Number(value.slice(0, 2)), Number(value.slice(3))), data.clock());
+                        var picker = HRT.DateTimeControls.timePicker(pickerHost, new Date(2000, 0, 1, Number(value.slice(0, 2)), Number(value.slice(3))), data.clock(),
+                            phone ? { showHint: false, describedBy: page._timeHint.id } : undefined);
                         page._timePickers.push(picker);
                         var entry = { row: row, picker: picker }; times.push(entry);
-                        row.appendChild(ui.button("移除此时间", function () {
+                        row.appendChild(ui.button(phone ? "移除" : "移除此时间", function () {
                             if (times.length === 1) { status.textContent = "至少保留一个用药时间。"; return; }
                             times.splice(times.indexOf(entry), 1);
                             page._timePickers.splice(page._timePickers.indexOf(picker), 1);
@@ -209,13 +232,19 @@
                     };
                     item.timeOfDay.forEach(addTime);
                     timeGroup.appendChild(ui.button("添加时间", function () { addTime(newPlanTime()); })); form.appendChild(timeGroup);
-                    enabled = field("启用此方案", ui.node("input")); enabled.input.type = "checkbox"; enabled.input.checked = item.isEnabled;
-                    form.appendChild(ui.node("p", "启用的雌激素用药方案会参与未来浓度预测，也可按方案添加记录；不会自动生成实际用药记录或安排通知。", "field-help"));
+                    var enabledInput = ui.node("input"); enabledInput.type = "checkbox";
+                    enabled = field("启用此方案", enabledInput); enabled.input.checked = item.isEnabled;
+                    form.appendChild(ui.node("p", "启用的雌激素用药方案会参与未来浓度预测，也可按方案添加记录；不会自动生成实际用药记录。开启用药通知后，由后台维护提醒。", "field-help"));
                 }
-                var controls = ui.node("div", undefined, "editor-actions");
-                var save = ui.node("button", "保存"); save.type = "submit"; controls.appendChild(save); controls.appendChild(ui.button("取消", goBack)); form.appendChild(controls);
-                form.addEventListener("submit", function (event) {
-                    event.preventDefault(); if (page._saving) { return; }
+                var save = saveCommand, cancel = cancelCommand;
+                if (!phone) {
+                    var controls = ui.node("div", undefined, "editor-actions");
+                    save = ui.node("button", "保存"); save.type = "submit"; controls.appendChild(save);
+                    cancel = ui.button("取消", goBack); controls.appendChild(cancel); form.appendChild(controls);
+                }
+                save.disabled = false;
+                function submit(event) {
+                    if (event) { event.preventDefault(); } if (page._saving) { return; }
                     try {
                         var invalidTime = null;
                         page._timePickers.forEach(function (picker) {
@@ -245,20 +274,30 @@
                             if (selected.getHours() !== time.getHours() || selected.getMinutes() !== time.getMinutes()) { throw new Error("所选时间在当地夏令时切换中不存在，请重新选择。"); }
                             result.timeH = selected.getTime() / 3600000; data.validateRecord(result);
                         }
-                        page._saving = true; save.disabled = true; back.disabled = true; status.textContent = "正在保存，请稍候…";
+                        page._saving = true; save.disabled = true; cancel.disabled = true; status.textContent = "正在保存，请稍候…";
                         (kind === "plan" ? data.savePlan(result) : data.saveRecord(result)).then(function () {
                             page._saving = false; if (!page._editorUnloaded) { goBack(); }
                         }, function () {
                             page._saving = false;
-                            if (!page._editorUnloaded) { save.disabled = false; back.disabled = false; status.textContent = "保存失败，数据未更改。请重试。"; }
+                            if (!page._editorUnloaded) { save.disabled = false; cancel.disabled = false; status.textContent = "保存失败，数据未更改。请重试。"; }
                         });
                     } catch (error) { status.textContent = error.message; }
-                });
+                }
+                page._submit = submit;
+                form.addEventListener("submit", submit);
             }
             return load();
         },
+        navigationComplete: function () {
+            if (this._appBar && !this._editorUnloaded) {
+                this._appBar.disabled = false;
+                this._appBar.show();
+            }
+        },
         unload: function () {
             this._editorUnloaded = true;
+            this._submit = null;
+            if (this._appBar) { this._appBar.dispose(); this._appBar = null; }
             if (this._stopSettings) { this._stopSettings(); }
             WinJS.Navigation.removeEventListener("beforenavigate", this._blockBack);
         }

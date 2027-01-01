@@ -66,8 +66,12 @@
                     return;
                 }
                 try {
+                    if (Number(Windows.Storage.ApplicationData.current.localSettings.values[storageKey]) === value) {
+                        feedback.textContent = "已保存在此设备"; return;
+                    }
                     Windows.Storage.ApplicationData.current.localSettings.values[storageKey] = value;
                     HRT.Home.refresh();
+                    if (HRT.Tiles) { HRT.Tiles.refresh(true); }
                     feedback.textContent = "已保存在此设备";
                 } catch (error) {
                     feedback.className = "field-feedback is-error";
@@ -87,7 +91,10 @@
                 } catch (error) { timeFeedback.textContent = "暂时无法保存，请重试"; }
             });
             HRT.NativeProbe.init(element);
-        }
+            if (HRT.Tiles) { this._stopTiles = HRT.Tiles.initSettings(element); }
+        },
+        unload: function () { if (this._stopTiles) { this._stopTiles(); this._stopTiles = null; } },
+        dispose: function () { if (this._stopTiles) { this._stopTiles(); this._stopTiles = null; } }
     });
     WinJS.Namespace.define("HRT.SectionControls", {
         Home: home,
@@ -138,6 +145,7 @@
                 pivot.selectedIndex = WinJS.Navigation.state.pivotIndex;
             }
             var appBar = appBarElement.winControl;
+            this._phoneAppBar = appBar;
             var commandsByPage = [
                 ["refresh-home"],
                 ["add-record-manually", "add-record-from-plan"],
@@ -156,7 +164,15 @@
             appBarElement.querySelector("#show-copyright").addEventListener("click", showCopyright);
             this._updateAppBar();
         },
+        navigationComplete: function () {
+            if (this._phoneAppBar) {
+                this._phoneAppBar.disabled = false;
+                this._updateAppBar();
+                this._phoneAppBar.hide();
+            }
+        },
         unload: function () {
+            this._phoneAppBar = null;
             if (this._appBarHint) {
                 this._appBarHint.removeEventListener("click", this._showDesktopAppBar);
                 this._appBarHint.removeEventListener("keydown", this._appBarHintKeyDown);

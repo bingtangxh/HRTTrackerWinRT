@@ -74,6 +74,7 @@
 .settings-content button {
     margin: 0;
 }
+#app-settings .settings-bottom-spacer { height: 40px; }
 
 .medication-card {
     border-bottom: 1px solid GrayText;
@@ -93,6 +94,8 @@
 .editor-field > label { display: block; margin-bottom: 8px; }
 .editor-field input[type=text], .editor-field input[type=number], .editor-field select { max-width: 100%; width: 320px; box-sizing: border-box; }
 .editor-field input[type=checkbox] { width: auto; }
+.editor-checkbox > label { display: inline-block; }
+.editor-checkbox input[type=checkbox] { display: inline-block; vertical-align: middle; margin: 0 8px 0 0; }
 .editor-fields fieldset { border: 1px solid GrayText; padding: 12px; margin: 0 0 20px; min-width: 0; }
 .weekday-option { display: inline-block; margin: 0 16px 12px 0; }
 .editor-radio-option { display: inline-block; margin: 4px 20px 12px 0; }
@@ -102,6 +105,7 @@
 .time-period-options { margin-top: 8px; }
 .time-input-feedback { margin: 8px 0 12px; line-height: 1.6; }
 .time-input-feedback.is-error { color: red; }
+.time-input-feedback:empty { display: none; }
 .plan-time-row { margin-bottom: 16px; }
 .plan-time-row > div { margin-bottom: 8px; }
 .editor-status { margin-bottom: 20px; }
@@ -109,7 +113,15 @@
 [hidden] { display: none !important; }
 .phone .editor-header { padding: 16px 20px; }
 .phone .editor-title { font-size: 22pt; }
-.phone .editor-scroll { padding: 0 20px 24px; }
+.phone .editor-scroll { padding: 0 20px 96px; }
+.phone .plan-time-row { display: -ms-flexbox; -ms-flex-align: start; -ms-flex-pack: start; }
+.phone .plan-time-row > div { -ms-flex: 0 1 auto; width: 108px; min-width: 0; margin: 0 8px 0 0; }
+.phone .plan-time-row > .time-12-hour { width: 184px; }
+.phone .plan-time-row > button { -ms-flex: 0 0 auto; min-width: 56px; margin: 0; }
+.phone .plan-time-row .time-text-input { width: 108px; margin: 0; }
+.phone .plan-time-row .time-12-hour .time-text-input { margin-right: 4px; }
+.phone .plan-time-row .time-period-options { width: 72px; min-width: 0; margin: 0; box-sizing: border-box; }
+.phone .plan-time-format { margin: 0 0 12px; line-height: 1.5; }
 @media screen and (max-width: 599px) {
     .editor-header { padding: 16px 20px; }
     .editor-scroll { padding: 0 20px 24px; }

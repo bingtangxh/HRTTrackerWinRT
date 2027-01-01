@@ -57,6 +57,7 @@ test('desktop entry buttons and phone Pivot retain the correct navigation state'
             const hint = new Element('div'); hint.id = 'bar-to-show-appbar'; el.appendChild(hint);
         }
         const page = Object.create(env.pages['/pages/hub/hub.html']); page.ready(el);
+        page.navigationComplete();
         if (phone) assert.deepEqual(commands, ['add-medication-plan']);
         el.querySelector('#add-record-manually').dispatch('click'); assert.equal(env.context.WinJS.Navigation.last.options.kind, 'record');
         el.querySelector('#add-record-from-plan').dispatch('click'); assert.equal(env.context.WinJS.Navigation.last.options.fromPlan, true);

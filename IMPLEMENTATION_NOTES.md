@@ -7,15 +7,21 @@ Both Windows 8.1 and Windows Phone 8.1 use the shared JavaScript implementation.
 - Add from a plan: only enabled plans are offered. The editor copies medication details and uses the current time for a new independent record. Saving, editing or deleting a plan does not change existing records.
 - Input supports the Android route/ester combinations, antiandrogen types, sublingual tiers and patch dose/rate modes. The record editor also supports E2-equivalent dose entry using the Android molecular-weight factors. Antiandrogens remain records only and do not contribute to the estradiol concentration estimate.
 - Time display: system / 12-hour / 24-hour. Stored timestamps remain absolute hours since Unix epoch; daily plan times remain `HH:mm` in local wall-clock time.
-- New manual records and plans default to oral administration. Editing or copying an existing plan preserves its route. Plan drug types and schedule types use radio groups; available drugs follow the selected route.
-- Desktop uses WinJS DatePicker/TimePicker. Microsoft.Phone.WinJS.2.1 does not contain those controls, so `js/date-time-controls.js` supplies year/month/day selectors and a time textbox when the constructors are absent. The textbox accepts `H:mm` or `HH:mm`, requires minutes 00–59, and uses hours 0–23 in 24-hour mode or 1–12 with AM/PM radios in 12-hour mode. Blur and save validate the text; invalid times block saving, show an inline message and receive focus on save. Valid time values survive clock changes; invalid input is preserved for correction. New phone plan times, including additional rows, default to the current local system time; existing values remain unchanged when editing.
-- Enabled estrogen plans participate in future concentration predictions. Plan enablement does not schedule reminders or create actual records automatically. Custom intervals retain the original creation date as the scheduling anchor.
+- New manual records and plans default to oral administration. Editing or copying an existing plan preserves its route. Desktop plan drug types and schedule types use radio groups; Phone uses dropdowns for all choices. Available drugs follow the selected route.
+- Desktop uses WinJS DatePicker/TimePicker. Microsoft.Phone.WinJS.2.1 does not contain those controls, so `js/date-time-controls.js` supplies year/month/day selectors and a time textbox when the constructors are absent. The textbox accepts `H:mm` or `HH:mm`, requires minutes 00–59, and uses hours 0–23 in 24-hour mode or 1–12 with an AM/PM dropdown in 12-hour mode. Phone plan time-format guidance appears once above all daily time rows, updates with the selected clock and is referenced by each input for accessibility. Per-row feedback is reserved for errors; the compact Remove button is beside the input. Blur and save validate the text; invalid times block saving, show an inline message and receive focus on save. Valid time values survive clock changes; invalid input is preserved for correction. New phone plan times, including additional rows, default to the current local system time; existing values remain unchanged when editing.
+- Both editor pages omit the redundant header Back button. Desktop retains inline Save/Cancel; Phone constructs a native WinJS AppBar with Save/Cancel, disables both during writes and disposes it on unload. Phone Hub and editor AppBars are constructed disabled; the navigator calls `navigationComplete` only after the outgoing page has been unloaded/disposed and removed. The incoming page then enables its AppBar and restores its commands. This ordering is required because Phone WinJS AppBars share the native command bar and disposing an old enabled AppBar hides that bar. Calling `show()` in the incoming page's `ready` runs too early and does not repair native visibility after outgoing disposal. While choosing a source plan Save is disabled. System navigation remains available except while a save is in progress. The plan enabled checkbox precedes its label text on both platforms.
+- Phone daily-time rows use a left-packed flex layout rather than `1fr auto`, keeping Remove eight pixels after the time control with aligned top edges. The AM/PM dropdown reserves space only in 12-hour mode. Desktop Settings includes a 40-pixel spacer below Copyright.
+- Settings retains the SQLite validation action; the calendar/leap-year UI and automatic calendar self-test have been removed. The native CalendarProbe component remains as development tooling.
+- Enabled estrogen plans participate in future concentration predictions. When medication notifications are enabled in Settings, enabled plans (including antiandrogens) also schedule Toast reminders. Plans never create actual records automatically. Custom intervals retain the original creation date as the scheduling anchor.
 
 ## Agreed scope
 
 Theme/color customization and update checking are explicitly excluded from the
-current port. Medication reminders and the Windows equivalent of the Android
-widget remain separate planned platform work. Other outstanding Android parity
+current port. The Android widget is replaced by a live primary tile, supported by
+foreground snapshot precomputation and a 15-minute background task. Only the
+background task updates the current tile; no future tile updates are scheduled.
+Optional scheduled Toast reminders are implemented; see `TILE_NOTES.md` for limits
+and validation. Other outstanding Android parity
 work is JSON file/clipboard import/export and remaining About/help content. Native ARM/Phone
 execution and visual checks are validation work, separate from feature delivery.
 
@@ -64,7 +70,7 @@ Run the platform-independent behavioral tests with Node:
 node --test tests/data.test.cjs tests/editor.test.cjs tests/lists.test.cjs tests/date-time-controls.test.cjs tests/native-probe.test.cjs tests/pk.test.cjs tests/home.test.cjs tests/forecast.test.cjs tests/chart.test.cjs
 ```
 
-The 61 Node tests use a simulated native projection, DOM and controls. They
+The 73 Node tests use a simulated native projection, DOM and controls. They
 verify the JavaScript contract, queue/error behavior, old JSON being ignored,
 validation and existing desktop/phone editor/list behavior. The phone fixture
 intentionally omits WinJS DatePicker/TimePicker. These fixture tests do not prove
@@ -98,4 +104,4 @@ one decimal place with the calculation timestamp. See `HOME_NOTES.md` for
 refresh, lifetime and actual UI integration checks. Plan-based future events and
 interactive baseline/planned concentration curves are now connected; see
 `FORECAST_NOTES.md` for date/conflict rules and chart behavior. Notifications,
-tile updates and import/export remain unconnected.
+tile updates are now implemented separately; import/export remains unconnected.

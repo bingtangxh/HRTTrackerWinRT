@@ -47,6 +47,11 @@ foreach ($platform in @('Windows', 'WindowsPhone')) {
                 if (-not [System.Text.Encoding]::ASCII.GetString($bytes).Contains('SQLite format 3')) { throw "Embedded SQLite engine missing: $package" }
                 if ($archive.GetEntry('sqlite3.dll')) { throw "Unexpected separate sqlite3.dll: $package" }
                 if (-not $archive.GetEntry('js/home.js')) { throw "Homepage calculation controller missing: $package" }
+                foreach ($tileFile in @('js/tile-core.js', 'js/tile-service.js', 'js/tile-notifications.js', 'js/tile-background.js')) {
+                    if (-not $archive.GetEntry($tileFile)) { throw "Tile implementation missing ${tileFile}: $package" }
+                }
+                $background = @($manifest.SelectNodes('//*[local-name()="Extension" and @Category="windows.backgroundTasks"]') | Where-Object { $_.GetAttribute('StartPage') -eq 'js\tile-background.js' })
+                if ($background.Count -ne 1 -or -not $background[0].SelectSingleNode('*[local-name()="BackgroundTasks"]/*[local-name()="Task" and @Type="timer"]')) { throw "Tile timer declaration missing: $package" }
                 if (-not $archive.GetEntry('js/forecast.js') -or -not $archive.GetEntry('js/concentration-chart.js')) { throw "Forecast or chart controller missing: $package" }
                 $dependencies = @($manifest.Package.Dependencies.PackageDependency | ForEach-Object Name)
                 if (-not ($dependencies -match '^Microsoft\.VCLibs\.120\.00')) { throw "Compatible VC++ 12 runtime dependency missing: $package" }
