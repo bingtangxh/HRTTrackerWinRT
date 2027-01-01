@@ -4,8 +4,19 @@
     var fileName = "tile-snapshot.json", cache = null, cacheKey = null, series = null, started = false;
     var queue = WinJS.Promise.as(), generation = 0, listeners = [], timer = null;
     var debounce = null, pending = false, running = false;
-    var status = "等待生成磁贴内容", backgroundStatus = "尚未启用后台刷新";
+    var status = "等待生成磁贴内容", backgroundStatus = "";
     function settings() { return Windows.Storage.ApplicationData.current.localSettings.values; }
+    function phone() { return !!(document.body && /\bphone\b/.test(document.body.className)); }
+    function lastRunStatus() {
+        var values = settings(), at = Number(values.tileBackgroundLastRun);
+        if (!at || !isFinite(at)) { return "尚无后台任务运行记录。"; }
+        var result = values.tileBackgroundRunStatus;
+        var text = result === "running" ? "运行中（若长时间未更新，可能已被系统终止）" :
+            result === "canceled" ? "已被系统取消" : result === "stale" ? "数据已失效，已清理旧内容；请打开应用刷新" :
+            result === "failed" || values.tileBackgroundError ? "失败：" + (values.tileBackgroundError || "未知错误") : "成功";
+        if (result === "success" && values.tileBackgroundToastBlocked) { text += "（用药通知已被系统阻止）"; }
+        return "上次后台任务触发时间：" + HRT.Data.formatDate(new Date(at)) + "；状态：" + text + "。";
+    }
     function notify() { listeners.slice().forEach(function (listener) { try { listener(); } catch (ignored) {} }); }
     function invalidate() {
         generation++;
@@ -99,15 +110,17 @@
         var iterator = Windows.ApplicationModel.Background.BackgroundTaskRegistration.allTasks.first();
         while (iterator.hasCurrent) { var registration = iterator.current.value; if (registration.name === taskName) { action(registration); } iterator.moveNext(); }
     }
-    function registerBackground(request) {
+    function registerBackground() {
         var api = Windows.ApplicationModel.Background;
         return WinJS.Promise.as().then(function () {
-            return request ? api.BackgroundExecutionManager.requestAccessAsync() : api.BackgroundExecutionManager.getAccessStatus();
+            var found = false;
+            registrations(function () { found = true; });
+            return found ? api.BackgroundExecutionManager.getAccessStatus() : api.BackgroundExecutionManager.requestAccessAsync();
         }).then(function (access) {
             // Values 1/2 are Windows 8.1; 4/5 allow running this package on newer Windows.
             if ([1, 2, 4, 5].indexOf(access) < 0) {
                 registrations(function (registration) { registration.unregister(true); });
-                backgroundStatus = "后台刷新未获许可，磁贴和提醒不会更新，请申请后台刷新。"; notify(); return;
+                backgroundStatus = "后台刷新未获系统许可，磁贴和提醒无法更新。请在系统设置中允许后台运行后重新打开应用。"; notify(); return;
             }
             var found = false;
             registrations(function () { found = true; });
@@ -116,40 +129,44 @@
                 builder.taskEntryPoint = "js\\tile-background.js";
                 builder.setTrigger(new api.TimeTrigger(15, false)); builder.register();
             }
-            backgroundStatus = "已注册每 15 分钟后台刷新；实际运行时间由 Windows 调度。"; notify();
+            backgroundStatus = ""; notify();
         }).then(null, function (error) { backgroundStatus = "后台刷新不可用：" + error.message; notify(); });
     }
     function visible() {
-        if (!document.hidden && !document.msHidden) { refresh(false); }
+        if (!document.hidden && !document.msHidden) { refresh(false); notify(); }
     }
     function start() {
         if (started) { return queue; }
-        started = true; invalidate();
+        started = true;
+        // Desktop permission switches belong to Windows, including existing installs.
+        if (!phone()) { settings().liveTileEnabled = true; settings().medicationToastsEnabled = true; }
+        invalidate();
         HRT.Data.subscribe(function () { refresh(true); });
         document.addEventListener("visibilitychange", visible);
         document.addEventListener("msvisibilitychange", visible);
         var app = Windows.UI.WebUI.WebUIApplication;
         if (app) { app.addEventListener("resuming", visible); }
         timer = setInterval(visible, interval);
-        setTimeout(function () { registerBackground(false); }, 0);
+        setTimeout(function () { registerBackground(); }, 0);
         refresh(false);
     }
     function initSettings(element) {
         var toggle = element.querySelector("#live-tile-enabled"), toastToggle = element.querySelector("#medication-toasts-enabled");
         var feedback = element.querySelector("#tile-status"), bg = element.querySelector("#tile-background-status");
         if (!toggle) { return function () {}; }
+        if (!phone()) {
+            toggle.parentNode.parentNode.removeChild(toggle.parentNode);
+            toastToggle.parentNode.parentNode.removeChild(toastToggle.parentNode);
+        }
         toggle.checked = settings().liveTileEnabled !== false; toastToggle.checked = settings().medicationToastsEnabled === true;
-        function draw() { feedback.textContent = status; bg.textContent = backgroundStatus; }
+        function draw() { feedback.textContent = status; bg.textContent = lastRunStatus() + (backgroundStatus ? " " + backgroundStatus : ""); }
         function change() { settings().liveTileEnabled = toggle.checked; settings().medicationToastsEnabled = toastToggle.checked; refresh(true); }
-        function request() { return registerBackground(true); }
         function retry() { return refresh(true); }
         toggle.addEventListener("change", change); toastToggle.addEventListener("change", change);
-        element.querySelector("#tile-background-enable").addEventListener("click", request);
         element.querySelector("#tile-refresh").addEventListener("click", retry);
         listeners.push(draw); draw();
         return function () {
             toggle.removeEventListener("change", change); toastToggle.removeEventListener("change", change);
-            element.querySelector("#tile-background-enable").removeEventListener("click", request);
             element.querySelector("#tile-refresh").removeEventListener("click", retry);
             var index = listeners.indexOf(draw); if (index >= 0) { listeners.splice(index, 1); }
         };

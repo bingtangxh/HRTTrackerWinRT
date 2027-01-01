@@ -17,7 +17,7 @@ async function setup(items = [], options = {}) {
     env.context.HRT.PK = { simulate(request) { calls.push(request); return options.simulate ? options.simulate(request, response) : Promise.resolve(response(request)); } };
     env.read('js/home.js');
     const root = new Element('div');
-    for (const [tag, id] of [['span', 'home-concentration'], ['p', 'home-status'], ['time', 'home-updated'], ['span', 'home-weight'], ['button', 'home-retry']]) {
+    for (const [tag, id] of [['span', 'home-concentration'], ['p', 'home-status'], ['time', 'home-updated'], ['span', 'home-weight'], ['p', 'home-weight-notice'], ['button', 'home-retry']]) {
         const child = new Element(tag); child.id = id; root.appendChild(child);
     }
     const controller = env.context.HRT.Home.init(root);
@@ -130,6 +130,7 @@ test('database load errors are visible and can be retried', async () => {
 
 test('settings weight updates trigger concentration recomputation and invalid input preserves the previous setting', async () => {
     const env = await setup([{ ...record(), timeH: nowH - 1 }]);
+    assert.equal(env.el('weight-notice').hidden, false);
     env.context.HRT.NativeProbe = { init() {} }; env.read('pages/hub/hub.js');
     const settings = new Element('div');
     for (const id of ['body-weight', 'weight-feedback', 'time-format', 'time-format-feedback']) {
@@ -138,6 +139,7 @@ test('settings weight updates trigger concentration recomputation and invalid in
     env.pages['/pages/sections/settings.html'].ready(settings);
     const input = settings.querySelector('#body-weight'); input.value = '110'; input.dispatch('input'); await flush();
     assert.equal(env.calls.at(-1).bodyWeightKG, 110); assert.equal(env.el('weight').textContent, '110');
+    assert.equal(env.el('weight-notice').hidden, true);
     const before = env.calls.length; input.value = ''; input.dispatch('input'); await flush();
     assert.equal(env.calls.length, before);
     assert.equal(env.context.HRT.Home.readWeight(), 110); env.controller.dispose();

@@ -42,8 +42,6 @@
             toast.id = id; toasts.addToSchedule(toast); added++;
         });
         if (current()) {
-            settings.tileBackgroundLastRun = now;
-            settings.tileBackgroundError = "";
             settings.tileBackgroundToastChanges = added + "/" + removed;
             settings.tileBackgroundToastBlocked = settings.medicationToastsEnabled === true && toasts.setting !== api.NotificationSetting.enabled;
         }

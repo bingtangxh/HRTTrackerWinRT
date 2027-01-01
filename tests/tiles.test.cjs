@@ -3,17 +3,17 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { runtime, plan, record, flush } = require('./runtime.cjs');
+const { runtime, plan, record, flush, Element } = require('./runtime.cjs');
 const now = new Date(2026, 11, 31, 12).getTime();
 const step = 900000, day = 86400000;
 
-function environment() {
+function environment(phone = true) {
     const env = runtime();
     env.context.Date = class extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } };
-    env.context.document.body = { className: '' };
+    env.context.document.body = { className: phone ? 'phone' : '' };
     const tiles = [], toasts = [], updates = [], registrations = [];
     let access = 2, allowNotifications = false;
-    const calls = { tileUpdate: 0, tileClear: 0, toastAdd: 0, toastRemove: 0, tileSchedule: 0 };
+    const calls = { tileUpdate: 0, tileClear: 0, toastAdd: 0, toastRemove: 0, tileSchedule: 0, accessRequests: 0 };
     env.context.clearTimeout = clearTimeout;
     function notification(xml, at) { this.content = xml; this.deliveryTime = at; }
     // Explicit 8.1 projection: ID is writable, expirationTime is not available.
@@ -36,7 +36,7 @@ function environment() {
     env.context.Windows.UI = { WebUI: { WebUIApplication: { addEventListener() {} } } };
     Object.defineProperty(env.context.Windows.UI, 'Notifications', { get() { assert.ok(allowNotifications, 'Foreground accessed notification APIs'); return api; } });
     const bg = env.context.Windows.ApplicationModel = { Background: {
-        BackgroundExecutionManager: { getAccessStatus: () => access, requestAccessAsync: () => Promise.resolve(access) },
+        BackgroundExecutionManager: { getAccessStatus: () => access, requestAccessAsync: () => { calls.accessRequests++; return Promise.resolve(access); } },
         BackgroundTaskRegistration: { allTasks: { first() {
             let i = 0;
             return { get hasCurrent() { return i < registrations.length; }, get current() { return { value: registrations[i] }; }, moveNext() { i++; } };
@@ -52,13 +52,15 @@ function environment() {
     env.read('js/tile-core.js'); env.read('js/tile-service.js'); env.read('js/tile-notifications.js');
     const requests = [];
     env.context.HRT.PK.simulate = request => { requests.push(request); return Promise.resolve({ timeH: Array.from({ length: 673 }, (_, i) => request.startTimeH + i / 4), concPGmL: Array(673).fill(123.45) }); };
-    async function background() {
+    async function background(cancel = false) {
         allowNotifications = true;
         let closed = 0;
         const context = { Windows: env.context.Windows, HRT: env.context.HRT, Date: env.context.Date, JSON, importScripts() {}, close() { closed++; } };
-        context.Windows.UI.WebUI.WebUIBackgroundTaskInstance = { current: { addEventListener() {} } };
+        let onCancel;
+        context.Windows.UI.WebUI.WebUIBackgroundTaskInstance = { current: { addEventListener(name, handler) { onCancel = handler; } } };
         try {
             vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../HRTTrackerWinRT/HRTTrackerWinRT.Shared/js/tile-background.js'), 'utf8'), context);
+            if (cancel) onCancel();
             await flush(); assert.equal(closed, 1);
         } finally { allowNotifications = false; }
     }
@@ -67,6 +69,47 @@ function environment() {
 }
 function sourcePlan(id, times = ['13:00']) { return { ...plan(id), route: 'ORAL', ester: 'E2', doseMG: 2, extras: {}, timeOfDay: times, createdAt: now - 2 * day }; }
 function sourceRecord(id, at = now - 3600000) { return { ...record(id), route: 'ORAL', ester: 'E2', doseMG: 2, extras: {}, timeH: at / 3600000 }; }
+
+function settingsElement() {
+    const root = new Element('div');
+    for (const id of ['live-tile-enabled', 'medication-toasts-enabled']) {
+        const label = root.appendChild(new Element('label'));
+        const input = label.appendChild(new Element('input')); input.id = id;
+    }
+    for (const id of ['tile-status', 'tile-background-status', 'tile-refresh']) {
+        const child = root.appendChild(new Element('p')); child.id = id;
+    }
+    return root;
+}
+
+test('startup requests missing registration automatically, and desktop uses system notification controls', async () => {
+    for (const phone of [false, true]) {
+        const env = environment(phone);
+        env.values.liveTileEnabled = false; env.values.medicationToastsEnabled = false;
+        env.service.start(); await env.service.flush();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        assert.equal(env.calls.accessRequests, 1); assert.equal(env.registrations.length, 1);
+        assert.equal(env.values.liveTileEnabled, !phone); assert.equal(env.values.medicationToastsEnabled, !phone);
+        const root = settingsElement(), stop = env.service.initSettings(root);
+        assert.equal(!!root.querySelector('#live-tile-enabled'), phone);
+        assert.equal(!!root.querySelector('#medication-toasts-enabled'), phone);
+        assert.match(root.querySelector('#tile-background-status').textContent, /尚无后台任务运行记录/);
+        stop();
+        await env.service.registerBackground(); assert.equal(env.calls.accessRequests, 1);
+    }
+});
+
+test('settings shows persisted worker trigger time and outcome, including missing snapshot failure', async () => {
+    const env = environment();
+    await env.background();
+    const root = settingsElement(), stop = env.service.initSettings(root);
+    assert.match(root.querySelector('#tile-background-status').textContent, /上次后台任务触发时间：.+状态：失败：Not found/);
+    stop();
+    env.values.tileBackgroundRunStatus = 'success'; env.values.tileBackgroundError = ''; env.values.tileBackgroundToastBlocked = true;
+    const dispose = env.service.initSettings(root);
+    assert.match(root.querySelector('#tile-background-status').textContent, /成功（用药通知已被系统阻止）/);
+    dispose();
+});
 
 test('reminder occurrences include antiandrogens, retain custom anchor, and match records one-to-one', () => {
     const env = environment();
@@ -151,16 +194,21 @@ test('late native results cannot republish after a record edit or disabling both
 test('denied background access is handled and repeat registration does not duplicate tasks', async () => {
     const env = environment();
     await env.service.registerBackground(true); await env.service.registerBackground(true); assert.equal(env.registrations.length, 1);
+    assert.equal(env.calls.accessRequests, 1);
     env.setAccess(3); await env.service.registerBackground(true); assert.equal(env.registrations.length, 0);
 });
 
 test('worker clears stale, expired and missing snapshots without PK or tile schedule operations', async () => {
     const env = environment(); await env.data.saveRecord(sourceRecord('r')); env.service.start(); await env.service.flush();
     await env.background(); assert.equal(env.updates.length, 1); assert.equal(env.values.tileBackgroundLastRun, now);
+    assert.equal(env.values.tileBackgroundRunStatus, 'success');
     env.values.tileRevision = 'newer'; await env.background(); assert.equal(env.updates.length, 0);
+    assert.equal(env.values.tileBackgroundRunStatus, 'stale');
     const cache = JSON.parse(env.files.get('tile-snapshot.json')); cache.revision = 'newer'; cache.validUntil = now;
     env.files.set('tile-snapshot.json', JSON.stringify(cache)); await env.background(); assert.equal(env.updates.length, 0);
     env.files.delete('tile-snapshot.json'); await env.background(); assert.match(env.values.tileBackgroundError, /Not found/);
+    assert.equal(env.values.tileBackgroundRunStatus, 'failed'); assert.equal(env.values.tileBackgroundLastRun, now);
+    await env.background(true); assert.equal(env.values.tileBackgroundRunStatus, 'canceled');
     assert.equal(env.requests.length, 1); assert.equal(env.calls.tileSchedule, 0);
 });
 

@@ -10,12 +10,17 @@
             return validWeight(value) ? value : 55;
         } catch (error) { return 55; }
     }
+    function hasSavedWeight() {
+        try { return validWeight(Number(Windows.Storage.ApplicationData.current.localSettings.values.bodyWeightKg)); }
+        catch (error) { return false; }
+    }
     function hidden() { return !!(document.hidden || document.msHidden); }
     function init(element) {
         var value = element.querySelector("#home-concentration");
         var status = element.querySelector("#home-status");
         var updated = element.querySelector("#home-updated");
         var weightLabel = element.querySelector("#home-weight");
+        var weightNotice = element.querySelector("#home-weight-notice");
         var retry = element.querySelector("#home-retry");
         var chartHost = element.querySelector("#home-chart");
         var chart = chartHost ? HRT.ConcentrationChart.init(chartHost) : null;
@@ -62,6 +67,7 @@
             clear("正在计算…", false);
             element.setAttribute("aria-busy", "true");
             weightLabel.textContent = String(readWeight());
+            if (weightNotice) { weightNotice.hidden = hasSavedWeight(); }
             work = WinJS.Promise.as().then(function () {
                 return HRT.Data.flush();
             }).then(function () {

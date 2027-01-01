@@ -9,6 +9,9 @@ notification integration is implemented separately in `TILE_NOTES.md`.
 
 ## Inputs and display
 
+- Until a valid weight has been saved, Home shows a yellow prompt to set body
+  weight in Settings. Saving a valid weight hides the prompt on the next refresh.
+  The existing 55 kg calculation fallback is unchanged.
 - Include actual records whose timestamps have been reached; omit antiandrogens.
 - Sort by ascending time, so the model finds the earliest subsequent patch removal.
 - Retain all past records, including old patch applications and long-acting

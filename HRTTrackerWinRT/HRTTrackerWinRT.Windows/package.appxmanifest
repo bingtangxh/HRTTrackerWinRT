@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/2010/manifest" xmlns:m2="http://schemas.microsoft.com/appx/2013/manifest">
-  <Identity Name="BingtangXH-HRTTrackerWinRT.Windows" Version="0.0.0.0" Publisher="CN=ninei" />
+  <Identity Name="BingtangXH-HRTTrackerWinRT.Windows" Version="0.2.0.0" Publisher="CN=ninei" />
   <Properties>
     <DisplayName>HRTTrackerWinRT.Windows</DisplayName>
     <PublisherDisplayName>BingtangXH</PublisherDisplayName>
@@ -33,7 +33,9 @@
       </m2:VisualElements>
       <Extensions>
         <Extension Category="windows.backgroundTasks" StartPage="js\tile-background.js">
-          <BackgroundTasks><Task Type="timer" /></BackgroundTasks>
+          <BackgroundTasks>
+            <Task Type="timer" />
+          </BackgroundTasks>
         </Extension>
       </Extensions>
     </Application>

@@ -68,9 +68,11 @@ XML parsing and notification queues are off.
 
 Both manifests declare the JavaScript timer entry `js/tile-background.js`.
 The desktop manifest also declares lock-screen support and a monochrome badge
-asset, needed for Windows 8.1 background access. A Settings button invokes
-`BackgroundExecutionManager.requestAccessAsync`; background access is not requested
-with an unexpected permission dialog at launch. Once access is allowed, register
+asset, needed for Windows 8.1 background access. On every application startup,
+the foreground checks for the named task. If it is missing, it invokes
+`BackgroundExecutionManager.requestAccessAsync` automatically (desktop Windows may
+show its permission dialog). Existing registrations do not request permission again.
+Once access is allowed, register
 `TimeTrigger(15, false)`, avoiding duplicate registrations. This is a requested
 minimum interval, not a real-time guarantee. User settings, battery policy and
 system scheduling can prevent execution.
@@ -78,15 +80,23 @@ system scheduling can prevent execution.
 The worker imports the pure tile core and `js/tile-notifications.js`, reads the saved snapshot and selects
 the elapsed 15-minute sample. It loads neither SQLite nor the native PK DLL.
 Success/error/cancellation closes the worker. It cannot extend a seven-day cache:
-open the app to renew. `tileBackgroundLastRun` / `tileBackgroundError` in local
-settings support device diagnostics. Background permission is mandatory for live
+open the app to renew. At worker entry, `tileBackgroundLastRun` records the trigger
+time and `tileBackgroundRunStatus` starts as `running`. Completion records `success`,
+`stale` (obsolete snapshot cleared), `failed`, or `canceled`; `tileBackgroundError`
+stores failure details. A forced termination can leave `running` in the record.
+Settings shows this persisted trigger time and outcome, including system-blocked
+Toast status, instead of a registration button or registration-success message.
+Background permission is mandatory for live
 tile updates and reminder maintenance; there is no prearranged tile fallback.
 Changes, including turning notifications off or deleting plans, take effect in
 Windows only on the next successful background run. They are not immediate and
 15 minutes is not a delivery deadline. Opening and quickly suspending before a
 new snapshot is written can leave no valid snapshot; opening again renews it.
 
-Settings enables live tiles by default; medication Toasts require opt-in. Scheduled
+Phone settings enables live tiles by default; medication Toasts require opt-in.
+Desktop removes both app switches and enables both features at startup, including
+existing installations; Windows controls whether tiles and Toasts may be displayed.
+Scheduled
 Toast notifications cover enabled plans, grouping simultaneous plans into one
 notification. In the background, stable timestamp IDs and normalized XML content
 are compared against existing pending Toasts. Unchanged entries are retained;
