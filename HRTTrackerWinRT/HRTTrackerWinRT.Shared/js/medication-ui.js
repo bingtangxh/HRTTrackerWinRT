@@ -1,6 +1,45 @@
 (function () {
     "use strict";
     var editorPath = "/pages/editor/editor.html";
+    var busy = false;
+    function maintain(action) {
+        if (!HRT.Tiles) { return WinJS.Promise.as().then(action); }
+        if (busy) { return WinJS.Promise.wrapError(new Error("正在更新，请稍候。")); }
+        busy = true;
+        var previous = document.activeElement, saved = false;
+        var overlay = node("div", undefined, "maintenance-overlay");
+        overlay.setAttribute("role", "dialog"); overlay.setAttribute("aria-modal", "true");
+        overlay.setAttribute("aria-label", "正在计算未来数据……"); overlay.tabIndex = -1;
+        var message = node("p", "正在计算未来数据……", "maintenance-message");
+        message.setAttribute("role", "status"); message.setAttribute("aria-live", "polite");
+        overlay.appendChild(message); document.body.appendChild(overlay); overlay.focus();
+        function block(event) { event.detail.setPromise(WinJS.Promise.as(true)); }
+        function key(event) {
+            if (event.keyCode === 9 || event.keyCode === 27) { event.preventDefault(); overlay.focus(); }
+        }
+        overlay.addEventListener("keydown", key);
+        WinJS.Navigation.addEventListener("beforenavigate", block);
+        function finish() {
+            busy = false; WinJS.Navigation.removeEventListener("beforenavigate", block);
+            overlay.removeEventListener("keydown", key); overlay.parentNode.removeChild(overlay);
+            if (previous && document.body.contains(previous)) { previous.focus(); }
+        }
+        // Yield once so the full-screen wait state paints before native/system work.
+        return WinJS.Promise.timeout(0).then(action).then(function () {
+            saved = true;
+            return new WinJS.Promise(function (complete, error) {
+                var timeout = setTimeout(function () { error(new Error("更新超时，请重试。")); }, 60000);
+                WinJS.Promise.as().then(function () { return HRT.Tiles.maintain(); }).then(function () { clearTimeout(timeout); complete(); }, function (failure) { clearTimeout(timeout); error(failure); });
+            });
+        }).then(function () { finish(); }, function (error) {
+            finish();
+            if (saved) {
+                var failure = new Error("数据已保存，但磁贴或提醒更新失败：" + error.message + "。请重试保存以更新，或返回后稍后重试。");
+                failure.dataSaved = true; throw failure;
+            }
+            throw error;
+        });
+    }
     function node(tag, text, className) {
         var element = document.createElement(tag);
         if (text !== undefined) { element.textContent = text; }
@@ -18,7 +57,7 @@
         dialog.commands.append(new Windows.UI.Popups.UICommand("删除", null, "delete"));
         dialog.cancelCommandIndex = 0; dialog.defaultCommandIndex = 0;
         return dialog.showAsync().then(function (command) {
-            if (command.id === "delete") { return kind === "record" ? HRT.Data.deleteRecord(id) : HRT.Data.deletePlan(id); }
+            if (command.id === "delete") { return maintain(function () { return kind === "record" ? HRT.Data.deleteRecord(id) : HRT.Data.deletePlan(id); }); }
         });
     }
     function initList(element, kind) {
@@ -26,8 +65,8 @@
         var disposed = false;
         function run(action) {
             status.textContent = "正在保存…";
-            return WinJS.Promise.as().then(action).then(function () { if (!disposed) { status.textContent = HRT.Data.warning(); } }, function () {
-                if (!disposed) { status.textContent = "操作失败，数据未更改。请重试。"; }
+            return WinJS.Promise.as().then(action).then(function () { if (!disposed) { status.textContent = HRT.Data.warning(); } }, function (error) {
+                if (!disposed) { status.textContent = error.dataSaved ? error.message : "操作失败，数据未更改。请重试。"; }
             });
         }
         function render() {
@@ -54,7 +93,7 @@
                 if (kind === "plan") {
                     actions.appendChild(button(item.isEnabled ? "停用" : "启用", function (event) {
                         var target = event.currentTarget; target.disabled = true;
-                        run(function () { return HRT.Data.setPlanEnabled(item.id, !item.isEnabled); }).then(function () { target.disabled = false; });
+                        run(function () { return maintain(function () { return HRT.Data.setPlanEnabled(item.id, !item.isEnabled); }); }).then(function () { target.disabled = false; });
                     }));
                     if (item.isEnabled) { actions.appendChild(button("按此方案添加记录", function () { edit("record", null, item.id); })); }
                 }
@@ -72,5 +111,6 @@
         var unsubscribe = HRT.Data.subscribe(render); load();
         return function () { disposed = true; unsubscribe(); };
     }
-    WinJS.Namespace.define("HRT.MedicationUI", { node: node, button: button, edit: edit, initList: initList });
+    WinJS.Namespace.define("HRT.MedicationUI", { node: node, button: button, edit: edit, initList: initList,
+        maintain: maintain, busy: function () { return busy; } });
 })();

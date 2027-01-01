@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { runtime, plan, record, flush } = require('./runtime.cjs');
+const { runtime, plan, record, flush, Element } = require('./runtime.cjs');
 async function editor(options = {}, seed = [], runtimeOptions = {}) {
     const env = runtime({}, runtimeOptions);
     for (const item of seed) await (item.name ? env.data.savePlan(item) : env.data.saveRecord(item));
@@ -26,6 +26,43 @@ test('record editor rejects an empty dose, handles submit once and saves time', 
     assert.equal(result[0].timeH, new Date(2026, 6, 15, 20, 35).getTime() / 3600000);
     assert.equal(env.context.WinJS.Navigation.backs, 1);
     env.page.unload(); assert.equal(env.navigationEvents.beforenavigate.length, 0);
+});
+
+test('Phone add/edit avoids full-history copies and connected option insertion with a large history', async () => {
+    for (const edit of [false, true]) {
+        const env = runtime({}, { phone: true });
+        env.files.set(env.storeKey, JSON.stringify({ version: 1, records: Array.from({ length: 10000 }, (_, i) => record('r' + i)), plans: [] }));
+        await env.data.load();
+        env.data.snapshot = () => { throw Error('Editor must not copy the whole history'); };
+        env.read('js/medication-ui.js'); env.read('js/date-time-controls.js'); env.read('pages/editor/editor.js');
+        const element = env.editorElement(); env.context.document.body.appendChild(element);
+        const page = Object.create(env.pages['/pages/editor/editor.html']);
+        const append = Element.prototype.appendChild;
+        let connectedOptions = 0;
+        Element.prototype.appendChild = function (child) {
+            if (child.tagName === 'option' && env.context.document.body.contains(this)) connectedOptions++;
+            return append.call(this, child);
+        };
+        try {
+            await page.ready(element, edit ? { id: 'r5000' } : {});
+            assert.ok(element.querySelector('form'));
+            assert.equal(connectedOptions, 0);
+            assert.equal(page._timePickers.length, 1);
+        } finally { page.unload(); Element.prototype.appendChild = append; }
+    }
+});
+
+test('Phone editor yields before form initialization and does not build after navigation away', async () => {
+    const env = runtime({}, { phone: true });
+    env.read('js/medication-ui.js'); env.read('js/date-time-controls.js'); env.read('pages/editor/editor.js');
+    let resume, loads = 0;
+    env.context.WinJS.Promise.timeout = () => new Promise(resolve => { resume = resolve; });
+    env.data.load = () => { loads++; return Promise.resolve(); };
+    const element = env.editorElement(), page = Object.create(env.pages['/pages/editor/editor.html']);
+    const ready = page.ready(element, {});
+    assert.equal(loads, 0); assert.equal(element.querySelector('form'), null);
+    page.unload(); resume(); await ready;
+    assert.equal(loads, 0); assert.equal(element.querySelector('form'), null);
 });
 
 test('plan editor saves weekly multi-time schedule; disabled plans remain disabled', async () => {
@@ -66,6 +103,26 @@ test('save failure retains editor values for retry; cancellation never saves', a
     env.fault.write = false; env.submit(); await flush(); assert.equal(env.data.snapshot().records.length, 1);
     const cancel = await editor(); cancel.field('剂量 (mg)').value = '8'; cancel.click('取消');
     assert.equal(cancel.data.snapshot().records.length, 0);
+});
+
+test('editor waits for maintenance before returning and reports a post-save failure accurately', async () => {
+    for (const fail of [false, true]) {
+        const env = await editor({}, [], { phone: true });
+        let finish, reject;
+        env.context.HRT.Tiles = { maintain: () => new Promise((resolve, error) => { finish = resolve; reject = error; }) };
+        env.field('剂量 (mg)').value = '2'; env.submit(); await flush();
+        assert.equal(env.data.snapshot().records.length, 1);
+        assert.equal(env.context.WinJS.Navigation.backs, 0);
+        assert.equal(env.page._saving, true);
+        assert.ok(env.context.document.body.querySelector('.maintenance-overlay'));
+        if (fail) reject(Error('notification service unavailable')); else finish();
+        await flush();
+        assert.equal(env.page._saving, false);
+        assert.equal(env.context.document.body.querySelector('.maintenance-overlay'), null);
+        assert.equal(env.context.WinJS.Navigation.backs, fail ? 0 : 1);
+        if (fail) assert.match(env.element.querySelector('.editor-status').textContent, /数据已保存.*更新失败/);
+        env.page.unload();
+    }
 });
 
 test('editing a record retains identity and preserves hidden model parameters', async () => {
@@ -214,7 +271,8 @@ test('phone plan dropdowns, shared time hint and checkbox label stay compact whi
 test('phone AppBar saves once, disables both commands during I/O, allows cancellation and disposes with the page', async () => {
     const env = await editor({}, [], { phone: true });
     assert.equal(env.element.querySelector('.editor-back'), null); assert.equal(env.element.querySelector('.editor-actions'), null);
-    assert.ok(env.page._appBar.shown);
+    assert.equal(env.phoneCommandBar.visible, true);
+    assert.equal(env.phoneCommandBar.isOpen, false);
     const [save, cancel] = env.page._appBar.commands;
     env.field('剂量 (mg)').value = '2'; env.click('保存');
     assert.equal(save.disabled, true); assert.equal(cancel.disabled, true);

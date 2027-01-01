@@ -18,6 +18,7 @@ class Element {
     }
     appendChild(child) { this.children.push(child); child.parentNode = this; return child; }
     removeChild(child) { this.children.splice(this.children.indexOf(child), 1); }
+    contains(child) { return this === child || this.children.some(item => item.contains(child)); }
     get firstElementChild() { return this.children[0] || null; }
     get childElementCount() { return this.children.length; }
     setAttribute(key, value) { this.attributes[key] = value; }
@@ -105,12 +106,12 @@ function runtime(initial = {}, options = {}) {
         };
     }
     const context = {
-        console, Date, JSON, isFinite, setTimeout,
+        console, Date, JSON, isFinite, setTimeout, clearTimeout,
         setInterval(handler) { const id = ++nextTimer; timers.set(id, handler); return id; },
         clearInterval(id) { timers.delete(id); },
         HRTTrackerWinRT_Native: { MedicationStore: MedicationStoreFixture },
         document: {
-            body: { className: options.phone ? 'phone' : '' },
+            body: Object.assign(new Element('body'), { className: options.phone ? 'phone' : '' }),
             createElement: tag => new Element(tag), createTextNode: text => Object.assign(new Element('#text'), { textContent: text }), getElementById: () => null,
             addEventListener(name, handler) { (documentEvents[name] ||= []).push(handler); },
             removeEventListener(name, handler) { documentEvents[name] = (documentEvents[name] || []).filter(item => item !== handler); }
@@ -128,7 +129,10 @@ function runtime(initial = {}, options = {}) {
             Globalization: { DateTimeFormatting: { DateTimeFormatter: function () { this.clock = '24HourClock'; } } }
         },
         WinJS: {
-            Promise: { as: value => Promise.resolve(value), join: values => Promise.all(values) },
+            Promise: Object.assign(function (init) { return new Promise(init); }, {
+                as: value => Promise.resolve(value), join: values => Promise.all(values),
+                wrapError: error => Promise.reject(error), timeout: () => Promise.resolve()
+            }),
             UI: {
                 Pages: { define: (uri, page) => { pages[uri] = page; return page; } },
                 DatePicker: function (el, options) { Object.assign(this, options); el.winControl = this; },

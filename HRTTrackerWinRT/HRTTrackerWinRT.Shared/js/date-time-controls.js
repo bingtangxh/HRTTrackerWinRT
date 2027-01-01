@@ -3,10 +3,9 @@
     // Phone WinJS 2.1 has neither DatePicker nor TimePicker. Keep dates as plain
     // selectors and accept a validated time string, honoring the selected clock.
     var timeInputId = 0;
-    function select(host, label) {
+    function select(label) {
         var control = document.createElement("select");
         control.setAttribute("aria-label", label);
-        host.appendChild(control);
         return control;
     }
     function option(control, value, label) {
@@ -21,7 +20,9 @@
     function datePicker(host, current) {
         if (typeof WinJS.UI.DatePicker === "function") { return new WinJS.UI.DatePicker(host, { current: current }); }
         prepare(host);
-        var year = select(host, "年"), month = select(host, "月"), day = select(host, "日");
+        // Populate detached selects; Phone's native select projection is costly
+        // when hundreds of options are inserted into a connected element.
+        var year = select("年"), month = select("月"), day = select("日");
         var firstYear = Math.min(1900, current.getFullYear()), lastYear = Math.max(new Date().getFullYear() + 100, current.getFullYear());
         var value;
         for (value = firstYear; value <= lastYear; value++) { option(year, value, value + " 年"); }
@@ -45,6 +46,7 @@
             }
         });
         picker.current = current; host.winControl = picker;
+        host.appendChild(year); host.appendChild(month); host.appendChild(day);
         return picker;
     }
     function timeHint(clock) {

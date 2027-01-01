@@ -86,7 +86,9 @@
                     if (this.pageControl && this.pageControl.navigationComplete) {
                         this.pageControl.navigationComplete();
                     }
-                    WinJS.UI.Animation.enterPage(this._getAnimationElements()).done();
+                    var elements = this._getAnimationElements();
+                    var entrance = this.pageControl && this.pageControl.enterAnimation;
+                    (entrance ? entrance.call(this.pageControl, elements) : WinJS.UI.Animation.enterPage(elements)).done();
                 },
 
                 // 通过向 DOM 中添加新页面响应导航。

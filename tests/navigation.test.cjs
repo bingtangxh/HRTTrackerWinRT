@@ -10,7 +10,11 @@ test('Phone navigator activates each AppBar after outgoing disposal across repea
             value && typeof value === 'object' && (value.get || value.set) ? value : { value, writable: true, configurable: true });
         return ctor;
     } };
-    env.context.WinJS.UI.Animation = { enterPage: () => ({ done() {} }) };
+    let pageEntrances = 0, editorFades = 0;
+    env.context.WinJS.UI.Animation = {
+        enterPage: () => { pageEntrances++; return { done() {} }; },
+        fadeIn: () => { editorFades++; return { done() {} }; }
+    };
     env.read('js/medication-ui.js'); env.read('js/date-time-controls.js'); env.read('js/home.js');
     env.read('pages/hub/hub.js'); env.read('pages/editor/editor.js'); env.read('js/navigator.js');
     const UI = env.context.WinJS.UI;
@@ -49,9 +53,11 @@ test('Phone navigator activates each AppBar after outgoing disposal across repea
     await navigate(hubLocation); assert.deepEqual(names(), ['add-medication-plan']);
     for (const kind of ['record', 'plan', 'record', 'plan']) {
         await navigate(editorLocation, { kind }); assert.deepEqual(names(), ['保存', '取消']);
-        assert.equal(env.phoneCommandBar.isOpen, true);
+        assert.equal(env.phoneCommandBar.isOpen, false, 'Editor commands must start collapsed');
         await navigate(hubLocation); assert.deepEqual(names(), ['add-medication-plan']);
         assert.equal(env.phoneCommandBar.isOpen, false);
     }
     navigator.pageControl.unload(); navigator.pageControl.dispose();
+    assert.equal(editorFades, 4, 'Phone editor must use the short fade instead of the 1000 ms entrance');
+    assert.equal(pageEntrances, 5, 'Other pages retain their existing entrance');
 });

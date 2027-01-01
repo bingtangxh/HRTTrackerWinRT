@@ -17,8 +17,11 @@
             var saveCommand, cancelCommand;
             this._timePickers = [];
             this._stopSettings = data.subscribe(function () {
-                page._timePickers.forEach(function (picker) { picker.clock = data.clock(); });
-                if (page._timeHint) { page._timeHint.textContent = HRT.DateTimeControls.timeHint(data.clock()); }
+                var clock = data.clock();
+                if (clock === page._clock) { return; }
+                page._clock = clock;
+                page._timePickers.forEach(function (picker) { picker.clock = clock; });
+                if (page._timeHint) { page._timeHint.textContent = HRT.DateTimeControls.timeHint(clock); }
             });
             function goBack() {
                 if (page._saving) { return; }
@@ -42,16 +45,19 @@
                 WinJS.Utilities.disposeSubTree(host);
                 page._timePickers = [];
                 host.textContent = "";
-                return data.load().then(function () {
+                // WinJS may run completed promises synchronously. On Phone, let
+                // the initiating tap finish before constructing native controls.
+                var begin = phone ? WinJS.Promise.timeout(0) : WinJS.Promise.as();
+                return begin.then(function () { if (!page._editorUnloaded) { return data.load(); } }).then(function () {
                     if (page._editorUnloaded) { return; }
                     status.textContent = data.warning();
-                    var snapshot = data.snapshot();
-                    var original = (kind === "plan" ? snapshot.plans : snapshot.records).filter(function (item) { return item.id === options.id; })[0];
+                    var editorData = data.getEditorData(kind, options), original = editorData.original;
+                    page._clock = data.clock();
                     if (options.id && !original) { throw new Error("这条记录或方案已不存在，请返回列表。"); }
                     if (kind === "record" && !original && !options.planId && options.fromPlan) {
-                        choosePlan(snapshot.plans); return;
+                        choosePlan(editorData.plans); return;
                     }
-                    var sourcePlan = snapshot.plans.filter(function (item) { return item.id === options.planId; })[0];
+                    var sourcePlan = editorData.sourcePlan;
                     if (options.planId && (!sourcePlan || !sourcePlan.isEnabled)) { throw new Error("方案不存在或已停用，请返回后重新选择。"); }
                     build(original, sourcePlan);
                 }).then(null, function (error) {
@@ -86,7 +92,8 @@
                 });
                 title.textContent = (original ? "编辑" : "添加") + (kind === "plan" ? "用药方案" : "用药记录");
                 if (sourcePlan) { host.appendChild(ui.node("p", "来源方案：" + sourcePlan.name + "。保存本次实际用药不会修改方案。")); }
-                var form = ui.node("form"); form.noValidate = true; host.appendChild(form);
+                var form = ui.node("form"); form.noValidate = true;
+                if (!phone) { host.appendChild(form); }
                 function field(label, control) {
                     var wrapper = ui.node("div", undefined, "editor-field");
                     var id = "med-field-" + (++fieldId); control.id = id;
@@ -144,7 +151,7 @@
                     var dateField = field("用药日期", ui.node("div"));
                     datePicker = HRT.DateTimeControls.datePicker(dateField.input, date);
                     var timeField = field("用药时间", ui.node("div"));
-                    timePicker = HRT.DateTimeControls.timePicker(timeField.input, date, data.clock());
+                    timePicker = HRT.DateTimeControls.timePicker(timeField.input, date, page._clock);
                     page._timePickers.push(timePicker);
                     dateField.input.setAttribute("aria-label", "用药日期");
                     timeField.input.setAttribute("aria-label", "用药时间");
@@ -212,14 +219,14 @@
                     schedule.input.addEventListener("change", updateSchedule); updateSchedule();
                     var timeGroup = ui.node("fieldset"); timeGroup.appendChild(ui.node("legend", "每日用药时间"));
                     if (phone) {
-                        page._timeHint = ui.node("p", HRT.DateTimeControls.timeHint(data.clock()), "plan-time-format");
+                        page._timeHint = ui.node("p", HRT.DateTimeControls.timeHint(page._clock), "plan-time-format");
                         page._timeHint.id = "med-time-format-" + (++fieldId); timeGroup.appendChild(page._timeHint);
                     }
                     timesHost = ui.node("div"); timeGroup.appendChild(timesHost);
                     var addTime = function (value) {
                         var row = ui.node("div", undefined, "plan-time-row"), pickerHost = ui.node("div"); row.appendChild(pickerHost);
                         pickerHost.setAttribute("aria-label", "方案用药时间");
-                        var picker = HRT.DateTimeControls.timePicker(pickerHost, new Date(2000, 0, 1, Number(value.slice(0, 2)), Number(value.slice(3))), data.clock(),
+                        var picker = HRT.DateTimeControls.timePicker(pickerHost, new Date(2000, 0, 1, Number(value.slice(0, 2)), Number(value.slice(3))), page._clock,
                             phone ? { showHint: false, describedBy: page._timeHint.id } : undefined);
                         page._timePickers.push(picker);
                         var entry = { row: row, picker: picker }; times.push(entry);
@@ -234,7 +241,7 @@
                     timeGroup.appendChild(ui.button("添加时间", function () { addTime(newPlanTime()); })); form.appendChild(timeGroup);
                     var enabledInput = ui.node("input"); enabledInput.type = "checkbox";
                     enabled = field("启用此方案", enabledInput); enabled.input.checked = item.isEnabled;
-                    form.appendChild(ui.node("p", "启用的雌激素用药方案会参与未来浓度预测，也可按方案添加记录；不会自动生成实际用药记录。开启用药通知后，由后台维护提醒。", "field-help"));
+                    form.appendChild(ui.node("p", "启用方案用于预测和提醒，不会自动生成实际用药记录。", "field-help"));
                 }
                 var save = saveCommand, cancel = cancelCommand;
                 if (!phone) {
@@ -275,23 +282,33 @@
                             result.timeH = selected.getTime() / 3600000; data.validateRecord(result);
                         }
                         page._saving = true; save.disabled = true; cancel.disabled = true; status.textContent = "正在保存，请稍候…";
-                        (kind === "plan" ? data.savePlan(result) : data.saveRecord(result)).then(function () {
+                        ui.maintain(function () { return kind === "plan" ? data.savePlan(result) : data.saveRecord(result); }).then(function () {
                             page._saving = false; if (!page._editorUnloaded) { goBack(); }
-                        }, function () {
+                        }, function (error) {
                             page._saving = false;
-                            if (!page._editorUnloaded) { save.disabled = false; cancel.disabled = false; status.textContent = "保存失败，数据未更改。请重试。"; }
+                            if (!page._editorUnloaded) {
+                                save.disabled = false; cancel.disabled = false;
+                                status.textContent = error.dataSaved ? error.message : "保存失败，数据未更改。请重试。";
+                            }
                         });
                     } catch (error) { status.textContent = error.message; }
                 }
                 page._submit = submit;
                 form.addEventListener("submit", submit);
+                if (phone) { host.appendChild(form); }
             }
             return load();
+        },
+        enterAnimation: function (elements) {
+            // Phone enterPage translates the entire form for 1000 ms. A short
+            // opacity transition avoids that artificial pause on every edit.
+            return this._appBar ? WinJS.UI.Animation.fadeIn(elements) : WinJS.UI.Animation.enterPage(elements);
         },
         navigationComplete: function () {
             if (this._appBar && !this._editorUnloaded) {
                 this._appBar.disabled = false;
-                this._appBar.show();
+                // On Phone, hide() collapses labels while keeping commands visible.
+                this._appBar.hide();
             }
         },
         unload: function () {

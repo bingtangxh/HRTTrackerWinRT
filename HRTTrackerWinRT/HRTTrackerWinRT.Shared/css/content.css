@@ -40,6 +40,14 @@
 .home-weight-notice { color: yellow; }
 .phone-notification-option { display: none !important; }
 .phone .phone-notification-option { display: block !important; }
+.maintenance-overlay {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 2147483647; background: rgba(80, 80, 80, 0.8); color: white;
+    display: -ms-flexbox; -ms-flex-align: center; -ms-flex-pack: center;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; -ms-touch-action: none; touch-action: none;
+}
+.maintenance-message { font-size: 18pt; line-height: 1.6; }
 .home-content .home-calculation-time { margin-top: 16px; }
 .concentration-chart { margin: 28px 0; }
 .concentration-chart svg { display: block; width: 100%; height: 290px; overflow: hidden; -ms-touch-action: none; touch-action: none; }

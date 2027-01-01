@@ -3,7 +3,7 @@
     var interval = 900000, horizon = 7 * 86400000, taskName = "HRT.LiveTile.15Minutes.v1";
     var fileName = "tile-snapshot.json", cache = null, cacheKey = null, series = null, started = false;
     var queue = WinJS.Promise.as(), generation = 0, listeners = [], timer = null;
-    var debounce = null, pending = false, running = false;
+    var debounce = null, pending = false, running = false, lastError = null;
     var status = "等待生成磁贴内容", backgroundStatus = "";
     function settings() { return Windows.Storage.ApplicationData.current.localSettings.values; }
     function phone() { return !!(document.body && /\bphone\b/.test(document.body.className)); }
@@ -12,7 +12,7 @@
         if (!at || !isFinite(at)) { return "尚无后台任务运行记录。"; }
         var result = values.tileBackgroundRunStatus;
         var text = result === "running" ? "运行中（若长时间未更新，可能已被系统终止）" :
-            result === "canceled" ? "已被系统取消" : result === "stale" ? "数据已失效，已清理旧内容；请打开应用刷新" :
+            result === "canceled" ? "已被系统取消" : result === "stale" ? "数据已过期，请打开此应用程序" :
             result === "failed" || values.tileBackgroundError ? "失败：" + (values.tileBackgroundError || "未知错误") : "成功";
         if (result === "success" && values.tileBackgroundToastBlocked) { text += "（用药通知已被系统阻止）"; }
         return "上次后台任务触发时间：" + HRT.Data.formatDate(new Date(at)) + "；状态：" + text + "。";
@@ -22,7 +22,7 @@
         generation++;
         settings().tileRevision = HRT.Data.newId();
         cache = null; cacheKey = null;
-        // Only invalidate metadata. Never call tile/toast system APIs on this path.
+        settings().tileMaintenancePending = true;
     }
     function persist(snapshot) {
         var storage = Windows.Storage, folder = storage.ApplicationData.current.localFolder;
@@ -42,7 +42,7 @@
                 return;
             }
             if (values.liveTileEnabled === false && values.medicationToastsEnabled !== true) {
-                status = "已关闭；下次后台运行时清除磁贴内容及待发提醒。"; notify(); return;
+                status = "动态磁贴与用药通知已关闭。"; notify(); return;
             }
             // Also invalidate on clock/zone changes discovered by the foreground timer.
             values.tileRevision = HRT.Data.newId(); cache = null; cacheKey = null;
@@ -67,24 +67,28 @@
                     throw new Error("磁贴浓度快照无效");
                 }
                 snapshot.values = result ? result.concPGmL : Array.apply(null, new Array(673)).map(function () { return null; });
-                // Toast-only mode must not cache missing PK values as a valid series.
-                if (values.liveTileEnabled !== false) { series = { key: pkKey, generatedAt: generatedAt, values: snapshot.values }; }
+                // Empty histories and toast-only mode have no numeric PK series to reuse.
+                if (values.liveTileEnabled !== false && result) { series = { key: pkKey, generatedAt: generatedAt, values: snapshot.values }; }
                 return persist(snapshot).then(function () {
                     if (token !== generation || snapshot.revision !== values.tileRevision) { return; }
                     cache = snapshot; cacheKey = key;
-                    status = "快照已保存，有效至 " + HRT.TileCore.clock(snapshot.validUntil, snapshot.clock) + "。磁贴和提醒在下次后台运行时更新。";
-                    notify();
                 });
             });
         });
     }
     function run() {
-        pending = false; running = true;
+        pending = false; running = true; lastError = null;
         var token = generation;
-        var operation = queue.then(function () { if (token === generation) { return build(token); } });
+        var operation = queue.then(function () { if (token === generation) { return build(token); } }).then(function () {
+            if (token !== generation) { return; }
+            HRT.TileNotifications.apply(cache, Date.now(), settings().tileRevision, settings(), function () { return token === generation; });
+            settings().tileMaintenancePending = false;
+            status = "磁贴与用药提醒已更新。"; notify();
+        });
         queue = operation.then(function () {}, function (error) {
             if (token === generation) {
-                invalidate(); status = "快照更新失败：" + error.message + "。请重试。"; notify();
+                lastError = error; settings().tileMaintenancePending = true;
+                status = "更新失败：" + error.message + "。请重试。"; notify();
             }
         }).then(function () {
             running = false;
@@ -104,7 +108,23 @@
     function flush() {
         if (debounce !== null) { clearTimeout(debounce); debounce = null; }
         if (!running && pending) { run(); }
-        return queue.then(function () { if (pending) { return flush(); } });
+        return queue.then(function () {
+            if (pending) { return flush(); }
+            if (lastError) { throw lastError; }
+        });
+    }
+    function maintain() { refresh(true); return flush(); }
+    function publishCurrent() {
+        // No PK, file I/O or reminder maintenance on the visibility-loss path.
+        HRT.TileNotifications.apply(cache, Date.now(), settings().tileRevision, settings(), function () { return true; }, true);
+    }
+    function leaving() {
+        try { publishCurrent(); }
+        catch (error) { settings().tileMaintenancePending = true; status = "磁贴更新失败：" + error.message; notify(); }
+    }
+    function visibilityChanged() {
+        if (document.hidden || document.msHidden) { leaving(); }
+        else { visible(); }
     }
     function registrations(action) {
         var iterator = Windows.ApplicationModel.Background.BackgroundTaskRegistration.allTasks.first();
@@ -140,10 +160,11 @@
         started = true;
         // Desktop permission switches belong to Windows, including existing installs.
         if (!phone()) { settings().liveTileEnabled = true; settings().medicationToastsEnabled = true; }
+        settings().tileLargeSupported = !phone();
         invalidate();
         HRT.Data.subscribe(function () { refresh(true); });
-        document.addEventListener("visibilitychange", visible);
-        document.addEventListener("msvisibilitychange", visible);
+        document.addEventListener("visibilitychange", visibilityChanged);
+        document.addEventListener("msvisibilitychange", visibilityChanged);
         var app = Windows.UI.WebUI.WebUIApplication;
         if (app) { app.addEventListener("resuming", visible); }
         timer = setInterval(visible, interval);
@@ -160,8 +181,11 @@
         }
         toggle.checked = settings().liveTileEnabled !== false; toastToggle.checked = settings().medicationToastsEnabled === true;
         function draw() { feedback.textContent = status; bg.textContent = lastRunStatus() + (backgroundStatus ? " " + backgroundStatus : ""); }
-        function change() { settings().liveTileEnabled = toggle.checked; settings().medicationToastsEnabled = toastToggle.checked; refresh(true); }
-        function retry() { return refresh(true); }
+        function update() {
+            return HRT.MedicationUI.maintain(function () {}).then(null, function (error) { status = error.message; notify(); });
+        }
+        function change() { settings().liveTileEnabled = toggle.checked; settings().medicationToastsEnabled = toastToggle.checked; return update(); }
+        function retry() { return update(); }
         toggle.addEventListener("change", change); toastToggle.addEventListener("change", change);
         element.querySelector("#tile-refresh").addEventListener("click", retry);
         listeners.push(draw); draw();
@@ -172,5 +196,6 @@
         };
     }
     WinJS.Namespace.define("HRT.Tiles", { start: start, refresh: refresh, flush: flush,
+        maintain: maintain, publishCurrent: publishCurrent, leaving: leaving,
         registerBackground: registerBackground, initSettings: initSettings });
 })();

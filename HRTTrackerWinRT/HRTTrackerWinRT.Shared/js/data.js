@@ -120,6 +120,20 @@
         requireValue(state !== null, "数据尚未加载");
         return clone(state);
     }
+    function getEditorData(kind, options) {
+        requireValue(state !== null, "数据尚未加载");
+        options = options || {};
+        function item(items, id) {
+            if (!id) { return null; }
+            for (var i = 0; i < items.length; i++) { if (items[i].id === id) { return clone(items[i]); } }
+            return null;
+        }
+        // Opening a form must not serialize/copy an entire medication history.
+        return { original: item(kind === "plan" ? state.plans : state.records, options.id),
+            sourcePlan: item(state.plans, options.planId),
+            plans: kind === "record" && options.fromPlan && !options.id && !options.planId ?
+                clone(state.plans.filter(function (plan) { return plan.isEnabled; })) : [] };
+    }
     function newId() {
         var buffer = Windows.Security.Cryptography.CryptographicBuffer;
         var hex = buffer.encodeToHexString(buffer.generateRandom(16));
@@ -157,7 +171,7 @@
         }).join("、");
     }
     WinJS.Namespace.define("HRT.Data", {
-        load: load, snapshot: snapshot, warning: function () { return ""; }, newId: newId,
+        load: load, snapshot: snapshot, getEditorData: getEditorData, warning: function () { return ""; }, newId: newId,
         flush: function () { return queue; },
         saveRecord: function (item) { return upsert("records", item, validateRecord); },
         savePlan: function (item) { return upsert("plans", item, validatePlan); },

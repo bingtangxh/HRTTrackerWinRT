@@ -10,6 +10,21 @@ test('desktop keeps the supplied WinJS controls', () => {
     assert.equal(tp.current, date); assert.equal(tp.clock, '12HourClock');
 });
 
+test('Phone detached date setup preserves the year range, leap days and month-end clamping', () => {
+    const env = runtime({}, { phone: true }); env.read('js/date-time-controls.js');
+    const host = new Element('div'); env.context.document.body.appendChild(host);
+    const picker = env.context.HRT.DateTimeControls.datePicker(host, new Date(2024, 1, 29));
+    const [year, month, day] = host.children;
+    assert.equal(picker.current.getDate(), 29);
+    assert.equal(year.children[0].value, '1900');
+    assert.equal(year.children.at(-1).value, String(new Date().getFullYear() + 100));
+    year.value = '2025'; year.dispatch('change'); assert.equal(picker.current.getDate(), 28);
+    month.value = '3'; month.dispatch('change'); day.value = '31';
+    month.value = '4'; month.dispatch('change'); assert.equal(picker.current.getDate(), 30);
+    picker.current = new Date(1888, 5, 12);
+    assert.equal(picker.current.getFullYear(), 1888); assert.equal(picker.current.getMonth(), 5); assert.equal(picker.current.getDate(), 12);
+});
+
 test('phone time changes clock without changing selected time, including midnight and noon', () => {
     const env = runtime({}, { phone: true }); env.read('js/date-time-controls.js');
     for (const hour of [0, 11, 12, 23]) {

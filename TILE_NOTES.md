@@ -1,114 +1,129 @@
-# Live tile and scheduled medication reminders
+# Live tile and medication reminders
 
-The Android widget is replaced by the primary live tile. Clicking it launches the
-normal application. There are no quick-add actions or secondary tiles. Theme and
-accent customization remain excluded. This development revision requires a clean
-install: it intentionally contains no old scheduled-tile cleanup or migration.
+## Foreground and background responsibilities
 
-## Data and lifetime
+Both Windows and Windows Phone use the shared `tile-core.js`,
+`tile-notifications.js` and `tile-service.js` implementation. Startup checks the
+named background registration and requests access if it is missing. Desktop
+may show Windows' permission dialog. Existing registrations are not duplicated.
+The repeating `TimeTrigger(15, false)` is a scheduling request, not a deadline.
 
-`js/tile-core.js` contains civil-date occurrence generation, one-to-one matching,
-snapshot selection and 8.1 tile XML generation. It works in both WinJS documents
-and the JavaScript background worker. Reminder occurrences include antiandrogen
-plans; estradiol PK does not. Daily/weekly/custom schedules use local civil dates
-and the original creation-date anchor. Occurrences before plan creation are
-excluded. DST handling follows JavaScript Date, with duplicate instants removed.
+The foreground builds a persisted snapshot from committed SQLite data and native
+PK calculations. It then publishes one current tile and maintains system Toast
+appointments. The same publisher is called by the independent timer worker,
+which reads the snapshot without loading SQLite or the native PK component.
 
-A record matches the nearest unmatched occurrence within one hour before or after
-its timestamp, using route, ester, dose and all extra parameters. Only records
-whose actual timestamp has been reached are matched. One record cannot satisfy
-multiple occurrences. Since records have no persistent plan-occurrence link,
-matching remains a heuristic; identical overlapping plans can be ambiguous.
-Matching controls which upcoming plan occurrence is displayed and which Toasts
-remain pending. Tile text contains only the next plan name(s) and time, with no
-dose, route, concentration, estimate timestamp or overdue summary. Simultaneous
-next occurrences share the time and combine their plan names. Disabled/deleted
-plans are not counted. No upcoming occurrence displays an explicit empty state.
+Record/plan saves, deletes and enable/disable actions use the full-screen gray
+wait overlay in `HRT.MedicationUI.maintain`. Save completes in this order:
 
-`js/tile-service.js` loads committed SQLite state in the foreground and asks the
-existing native PK component for 673 points over seven elapsed days (15-minute
-spacing). Inputs contain only actual estrogen records at/before generation time,
-including old patches and long-acting tails. Enabled future plans never count as
-confirmed doses. No estrogen doses produces null estimates rather than a false
-measured zero. More than the native event/work limit fails visibly.
+1. Commit the record/plan change to SQLite.
+2. Generate and atomically persist the latest future-data snapshot.
+3. Submit the current tile and update system notification appointments.
+4. Remove the wait overlay and let the editor navigate back.
 
-`localFolder/tile-snapshot.json` stores values and matched occurrences, generation
-time, validity, resolved clock preference, UTC offset and revision. A temporary
-file is written and moved with replacement. Changes invalidate only the revision;
-they never enumerate, remove, add or update system notifications in the foreground.
-Stale async work cannot republish. A future-
-dated actual record shortens validity to its timestamp so it cannot silently
-enter an old simulation. Foreground refresh recomputes when that time is reached.
-The foreground reuses unchanged inputs for up to six hours, then renews the
-seven-day window. Start/resume/visibility and 15-minute foreground checks refresh;
-record, plan, weight and time-format changes invalidate immediately. Snapshot work
-is debounced for 750 ms and coalesced after edits. Its completion is not part of
-activation, save/delete completion or suspension. Plan and clock-only changes
-reuse the actual-dose PK series; an unchanged weight does not trigger refresh.
-Only the test tooling explicitly drains this queue with `HRT.Tiles.flush()`.
+The overlay says `正在计算未来数据……`; it blocks interaction and in-app back
+navigation. It yields before starting work so Windows can paint it. A failed
+post-save update explicitly reports that the data was already saved. The user
+can retry saving the same stable record ID or return. A 60-second maintenance
+timeout releases the overlay rather than holding the interface indefinitely.
+`tileMaintenancePending` stays true until publishing succeeds, with updates
+retried by subsequent foreground refreshes. OS termination can interrupt any
+in-process work; the overlay is an ordinary-save ordering guarantee.
 
-The tile includes an estimate timestamp and expires no later than 30 minutes
-after that sampled time, or cache validity. Expired/backwards-clock/different-zone
-or mismatched-revision caches are not rendered. The worker clears obsolete current
-content and pending Toasts after detecting invalidity. A timezone change while the foreground is
-closed cannot be corrected until background execution or the next app launch.
+Data changes still invalidate immediately and coalesce with a 750 ms debounce.
+`HRT.Tiles.maintain()` explicitly drains the queue for saves and manual retries.
+Startup and routine refreshes remain asynchronous. Weight/time changes refresh
+future data; unchanged plan-only inputs reuse the actual-dose concentration
+series for up to six hours. Disabling both Phone switches clears this app's
+current tile, expiry fallback and pending Toasts on publication.
 
-## System integration
+Visibility loss and the suspend checkpoint submit the current cached tile only.
+They do not run PK, access the snapshot file or rebuild reminders. The checkpoint
+still waits for SQLite writes. Resume/visibility gain and 15-minute foreground
+checks refresh data and maintain both tiles and reminders.
 
-Only the background task publishes tile content. Each run constructs one current
-`TileNotification` and makes one tile update (or clears invalid/disabled content).
-There is no `ScheduledTileNotification` and no tile-schedule enumeration or cleanup.
-The foreground notification publisher was removed after it caused severe Phone
-UI stalls by rebuilding 671 scheduled updates after every mutation. Merely moving
-those calls into Promises would not solve the volume of synchronous system calls.
-Phone notifications contain only a 310x150 wide binding. Desktop notifications
-contain the 310x150 wide binding and 310x310 large binding. Neither contains a
-150x150 binding; medium/small tiles retain static artwork. Text is escaped before
-XML parsing and notification queues are off.
+## Snapshot and concentration
 
-Both manifests declare the JavaScript timer entry `js/tile-background.js`.
-The desktop manifest also declares lock-screen support and a monochrome badge
-asset, needed for Windows 8.1 background access. On every application startup,
-the foreground checks for the named task. If it is missing, it invokes
-`BackgroundExecutionManager.requestAccessAsync` automatically (desktop Windows may
-show its permission dialog). Existing registrations do not request permission again.
-Once access is allowed, register
-`TimeTrigger(15, false)`, avoiding duplicate registrations. This is a requested
-minimum interval, not a real-time guarantee. User settings, battery policy and
-system scheduling can prevent execution.
+`localFolder/tile-snapshot.json` contains 673 native concentration samples over
+seven elapsed days, generated every 15 minutes, plus reminder occurrences,
+validity, clock preference, UTC offset, platform tile size and revision.
+A temporary file is written and moved with replacement. Revision checks prevent
+late results from publishing over newer inputs.
 
-The worker imports the pure tile core and `js/tile-notifications.js`, reads the saved snapshot and selects
-the elapsed 15-minute sample. It loads neither SQLite nor the native PK DLL.
-Success/error/cancellation closes the worker. It cannot extend a seven-day cache:
-open the app to renew. At worker entry, `tileBackgroundLastRun` records the trigger
-time and `tileBackgroundRunStatus` starts as `running`. Completion records `success`,
-`stale` (obsolete snapshot cleared), `failed`, or `canceled`; `tileBackgroundError`
-stores failure details. A forced termination can leave `running` in the record.
-Settings shows this persisted trigger time and outcome, including system-blocked
-Toast status, instead of a registration button or registration-success message.
-Background permission is mandatory for live
-tile updates and reminder maintenance; there is no prearranged tile fallback.
-Changes, including turning notifications off or deleting plans, take effect in
-Windows only on the next successful background run. They are not immediate and
-15 minutes is not a delivery deadline. Opening and quickly suspending before a
-new snapshot is written can leave no valid snapshot; opening again renews it.
+Concentration uses only actual estrogen records whose timestamps have been
+reached, including old patches and long-acting tails. Future plan doses are not
+assumed to have happened. No actual estrogen dose produces missing concentration
+instead of a false measured zero. A future-dated actual record shortens snapshot
+validity to that timestamp. The foreground must reopen/refresh to include it.
+The background cannot extend an expired seven-day snapshot.
 
-Phone settings enables live tiles by default; medication Toasts require opt-in.
-Desktop removes both app switches and enables both features at startup, including
-existing installations; Windows controls whether tiles and Toasts may be displayed.
-Scheduled
-Toast notifications cover enabled plans, grouping simultaneous plans into one
-notification. In the background, stable timestamp IDs and normalized XML content
-are compared against existing pending Toasts. Unchanged entries are retained;
-only removed/changed entries are canceled and missing entries added. Weight-only
-edits cause zero Toast replacements. There is a rolling 64-notification cap;
-unusually dense plans may have a shorter reminder
-coverage than seven days. The 8.1 ScheduledToastNotification interface has no
-expiration property or modern notification action buttons. Delivery/display
-depends on Windows notification settings; actual timed display is a device check.
-The app and tests never inject predicted events into actual medication records.
+Home's high-resolution 30-day chart remains separate from this coarse persisted
+seven-day series. Home's planned curve includes hypothetical future plan doses;
+the tile uses only the actual-dose baseline. The tile shows the nearest preceding
+sample, normally up to 15 minutes old at publication. System scheduling can add
+further delay. Users are encouraged to open the app daily and record actual doses.
 
-## Validation
+## Tile appearance and expiry
+
+The Phone wide tile and Windows wide/large tiles display:
+
+- Estimated estradiol concentration in pg/mL, or an explicit missing-data message.
+- The next future plan time and name(s), combining simultaneous plans.
+
+There is no overdue counter or record-to-plan completion matching. Medium/small
+tiles retain static icons. No actual dose is generated by tile or reminder work.
+Names and other user text are escaped for XML. Notifications disable tile queues.
+
+Each publication makes one current `TileNotification` update. It replaces just
+one owned `ScheduledTileNotification`, ID `hrtExpired`, containing
+`数据已过期，请打开此应用程序`. This fallback is due at the current sample's
+30-minute reliability deadline or snapshot expiry, whichever comes first. It
+allows Windows to replace stale concentration without another worker invocation.
+There is no series of hundreds of scheduled concentration tiles. Invalid,
+missing, clock-reversed, changed-zone or obsolete-revision snapshots publish the
+expiry message immediately and remove obsolete pending Toast appointments.
+An expired-message tile has no further expiration and stays until another update.
+Actual Start-screen display and delivery timing remain controlled by Windows.
+
+## Reminder appointments
+
+Enabled plans include antiandrogens for reminders, while estrogen PK excludes
+them. Daily, weekly and custom schedules use local civil dates and creation-day
+anchors. Only future occurrences are generated. Actual medication records do
+not mark plan occurrences completed, suppress future reminders or change the
+next plan time. Early, late and exactly timed records all affect concentration
+through their actual timestamps. Past plan times are not counted or replayed.
+Legacy snapshot `matched` fields are ignored. The chart's independent filtering
+of hypothetical future doses after actual doses remains unchanged.
+
+Foreground publication and each background timer invocation maintain up to 64
+upcoming distinct reminder times within snapshot validity. Simultaneous plans
+share a Toast titled `用药时间到了`; the body includes names and medication
+descriptions. Stable time-based IDs and XML comparison preserve unchanged
+appointments. Removed/disabled plan appointments are canceled and missing
+ones are added. Weight-only changes do not replace unchanged appointments.
+Background runs replenish the rolling set as earlier appointments are delivered.
+
+Appointments are delivered by Windows, independently of the app process or
+whether the timer worker happens to run at the dose time. System notification
+settings control display. Dense plans may fill the 64-time cap before seven days.
+The 8.1 ScheduledToastNotification API has no expiration property or modern
+notification action buttons. Neither worker nor frontend infers that an inactive
+user stopped treatment; expiry indicates only that application data is stale.
+
+Phone retains separate tile and Toast switches (tiles default on, Toasts opt in).
+Desktop removes both app switches and enables the features at startup; Windows
+controls whether they are displayed. Both manifests declare the JavaScript timer
+entry point; Windows also declares the required lock-screen support and badge.
+
+## Status and validation
+
+At worker entry `tileBackgroundLastRun` records the trigger time and
+`tileBackgroundRunStatus` becomes `running`. Completion records `success`,
+`stale`, `failed`, or `canceled`; errors use `tileBackgroundError`. A forced
+termination may leave `running`. Foreground publication does not overwrite the
+worker's trigger timestamp. Settings shows the persisted time/outcome and a short
+update result, with a manual `更新磁贴与提醒` retry button.
 
 ```powershell
 node --test tests/*.test.cjs
@@ -119,29 +134,14 @@ node --test tests/*.test.cjs
 .\scripts\test-sqlite-runtime.ps1 -Scenario tiles -Configuration Release
 ```
 
-The Node tests cover matching, antiandrogens, custom anchoring, XML escaping,
-cache rejection, native request selection, invalidation/races, registration denial,
-duplicate prevention, background differential Toast maintenance and the actual
-worker source with projected APIs. The fixture throws on any foreground access
-to notification APIs, and on any tile-schedule operation. It verifies 20 bursty
-plan saves cause no synchronous PK work, preserve the native series and perform
-zero notification operations. The WinJS namespace is read-only like real WinJS.
-
-The isolated Windows x86 integration scenario uses real SQLite/native PK and
-real notification APIs: native values agree with an exact-time query, wide-only
-Phone and wide/large desktop XML are checked and accepted by the background publisher, zero future tile updates
-are scheduled, disabling plans cancels Toasts on background application, weight
-changes preserve pending Toast objects, and data/Toasts survive process restart.
-Reports are `tests/artifacts/tiles-runtime-{Configuration}-{first|second}.json`.
-All 73 Node tests pass, including repeated Hub/editor navigation with a shared
-native-command-bar model, Phone AppBar lifecycle, platform-specific choice
-controls, shared time hints and the retained SQLite-only verification UI.
-Build/package and isolated runtime results should be
-verified for each revision; both Debug/Release x86 scenarios pass with the new
-background-only publisher, zero tile schedules and no Toast replacement after
-weight changes. Reports from the previous 671-update design do not validate this
-architecture. The runtime scenario verifies system API
-acceptance, not Start-screen rendering, actual 15-minute
-OS worker activation, delayed Toast delivery or Phone/ARM execution. Those still
-need a target device/emulator. All test packages use independent data and cancel
-their scheduled content at the end of the second launch.
+Node fixtures cover record-independent scheduling, sample selection, XML, expiry fallback bounds,
+registration, invalidation/races, wait-overlay ordering, saved-data failure
+reporting, background reminder replenishment, disabled-plan cancellation,
+system-publication failure/retry and visibility-loss publication without PK.
+The isolated Windows x86 scenario verifies real SQLite/native PK, Windows XML
+and notification acceptance, exactly one expiry fallback, unchanged Toasts,
+process restart persistence and the real WinJS editor's save wait state.
+Reports are in `tests/artifacts/tiles-runtime-{Configuration}-{first|second}.json`.
+Actual scheduled display, OS timer activation and Phone/ARM runtime behavior
+still require a target device/emulator. The integration packages have independent
+data and clean up their own tasks, tiles and appointments.

@@ -4,6 +4,26 @@ const { runtime, record, plan } = require('./runtime.cjs');
 const filename = 'medication-data.json';
 const backup = 'medication-data.backup.json';
 
+test('editor data reads only needed cached items and returns independent copies without database queries', async () => {
+    const env = runtime();
+    await env.data.saveRecord(record()); await env.data.savePlan(plan());
+    await env.data.savePlan({ ...plan('disabled'), isEnabled: false });
+    const before = env.nativeCalls.length;
+    const blank = env.data.getEditorData('record', {});
+    assert.equal(blank.original, null); assert.equal(blank.sourcePlan, null); assert.equal(blank.plans.length, 0);
+    const existing = env.data.getEditorData('record', { id: 'record-1' });
+    existing.original.doseMG = 99; existing.original.extras.test = 1;
+    assert.equal(env.data.getEditorData('record', { id: 'record-1' }).original.doseMG, 5);
+    assert.deepEqual(Object.keys(env.data.getEditorData('record', { id: 'record-1' }).original.extras), []);
+    const choose = env.data.getEditorData('record', { fromPlan: true });
+    assert.deepEqual(Array.from(choose.plans, item => item.id), ['plan-1']);
+    choose.plans[0].name = 'edited';
+    assert.equal(env.data.getEditorData('record', { planId: 'plan-1' }).sourcePlan.name, '测试方案');
+    assert.equal(env.data.getEditorData('plan', { id: 'disabled' }).original.isEnabled, false);
+    assert.equal(env.data.getEditorData('record', { id: 'missing' }).original, null);
+    assert.equal(env.nativeCalls.length, before);
+});
+
 test('first run, concurrent writes, restart, edit and delete retain independent records', async () => {
     const env = runtime(); await env.data.load();
     await Promise.all([env.data.saveRecord(record()), env.data.savePlan(plan()), env.data.saveRecord(record('record-2'))]);
