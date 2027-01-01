@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/2010/manifest" xmlns:m2="http://schemas.microsoft.com/appx/2013/manifest">
-  <Identity Name="BingtangXH-HRTTrackerWinRT.Windows" Version="0.2.0.0" Publisher="CN=ninei" />
+  <Identity Name="BingtangXH-HRTTrackerWinRT.Windows" Version="0.3.0.1" Publisher="CN=ninei" />
   <Properties>
     <DisplayName>HRTTrackerWinRT.Windows</DisplayName>
     <PublisherDisplayName>BingtangXH</PublisherDisplayName>

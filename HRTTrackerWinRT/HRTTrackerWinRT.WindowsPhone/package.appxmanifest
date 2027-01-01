@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/2010/manifest" xmlns:m2="http://schemas.microsoft.com/appx/2013/manifest" xmlns:m3="http://schemas.microsoft.com/appx/2014/manifest" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest">
-  <Identity Name="BingtangXH-HRTTrackerWinRT.WindowsPhone" Version="0.2.0.2" Publisher="CN=ninei" />
+  <Identity Name="BingtangXH-HRTTrackerWinRT.WindowsPhone" Version="0.3.0.3" Publisher="CN=ninei" />
   <mp:PhoneIdentity PhoneProductId="1c8e8bfa-87ef-4a8b-8dde-0883b0cc111b" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>HRTTrackerWinRT.WindowsPhone</DisplayName>
